@@ -1,5 +1,6 @@
 // FRSH CO Order 2121 Dashboard — App Shell
-// Design: Clean-Room Operations — Sidebar layout
+// Design: FRSH Tienda Madrid — Raw Materiality
+// Warm stone light mode / Cave charcoal dark mode
 
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -16,9 +17,9 @@ import NotFound from "./pages/NotFound";
 
 function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex h-screen overflow-hidden bg-[#FAFAF8]">
+    <div className="flex h-screen overflow-hidden bg-background">
       <Sidebar />
-      <main className="flex-1 overflow-y-auto">
+      <main className="flex-1 overflow-y-auto bg-background">
         {children}
       </main>
     </div>
@@ -43,7 +44,7 @@ function Router() {
 
 export default function App() {
   return (
-    <ThemeProvider defaultTheme="light">
+    <ThemeProvider defaultTheme="light" switchable>
       <TooltipProvider>
         <Toaster />
         <Router />

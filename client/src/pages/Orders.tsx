@@ -1,8 +1,10 @@
-// Purchase Orders page — Clean-Room Operations design
+// Purchase Orders page — FRSH Tienda Madrid design
+// Warm stone light / Cave charcoal dark — CSS variable based
 import { useState } from "react";
 import { orders, stats } from "@/lib/data";
 import StatusBadge from "@/components/StatusBadge";
 import { Package, Clock, CheckCircle, Truck } from "lucide-react";
+import { useTheme } from "@/contexts/ThemeContext";
 
 const SUPPLIERS = ["All", ...Array.from(new Set(orders.map(o => o.supplier)))];
 const STATUSES = ["All", "✓ Delivered", "↻ In Transit", "⚙ Production"];
@@ -11,6 +13,8 @@ export default function Orders() {
   const [supplier, setSupplier] = useState("All");
   const [status, setStatus] = useState("All");
   const [sortBy, setSortBy] = useState<"date" | "total" | "eta">("date");
+  const { theme } = useTheme();
+  const isDark = theme === "dark";
 
   const filtered = orders
     .filter(o => (supplier === "All" || o.supplier === supplier) && (status === "All" || o.status === status))
@@ -23,20 +27,20 @@ export default function Orders() {
   const totalValue = filtered.reduce((s, o) => s + o.order_total, 0);
 
   const kpis = [
-    { label: "Total POs", value: orders.length, icon: Package, color: "#0E4D4D", bg: "#E8F4F4" },
-    { label: "Delivered", value: stats.deliveredPOs, icon: CheckCircle, color: "#065F46", bg: "#D1FAE5" },
-    { label: "In Transit", value: stats.inTransitPOs, icon: Truck, color: "#1E40AF", bg: "#DBEAFE" },
-    { label: "In Production", value: stats.inProductionPOs, icon: Clock, color: "#92400E", bg: "#FEF3C7" },
+    { label: "Total POs",      value: orders.length,           icon: Package,      color: isDark ? "#A08B6A" : "#8B7355", bg: isDark ? "#1E1A14" : "#F0EAE0" },
+    { label: "Delivered",      value: stats.deliveredPOs,      icon: CheckCircle,  color: isDark ? "#6DBF6D" : "#065F46", bg: isDark ? "#1A3A1A" : "#D1FAE5" },
+    { label: "In Transit",     value: stats.inTransitPOs,      icon: Truck,        color: isDark ? "#6D9ABF" : "#1E40AF", bg: isDark ? "#1A2A3A" : "#DBEAFE" },
+    { label: "In Production",  value: stats.inProductionPOs,   icon: Clock,        color: isDark ? "#BF9A4D" : "#92400E", bg: isDark ? "#2E2010" : "#FEF3C7" },
   ];
 
   return (
-    <div className="flex flex-col min-h-screen bg-[#FAFAF8]">
+    <div className="flex flex-col min-h-screen bg-background">
       {/* Header */}
-      <div className="bg-white border-b border-[#E5E3DF] px-6 py-5">
-        <h1 className="text-2xl font-bold text-[#1C1C1E]" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
+      <div className="bg-card border-b border-border px-6 py-5">
+        <h1 className="text-2xl font-bold text-foreground" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
           Purchase Orders
         </h1>
-        <p className="text-sm text-[#9CA3AF] mt-0.5" style={{ fontFamily: "'Inter', sans-serif" }}>
+        <p className="text-sm text-muted-foreground mt-0.5" style={{ fontFamily: "'Inter', sans-serif" }}>
           Order 2121 · {orders.length} POs · ${stats.totalOrderValue.toLocaleString()} total value
         </p>
       </div>
@@ -48,11 +52,11 @@ export default function Orders() {
             <div key={label} className="kpi-card animate-fade-up">
               <div className="flex items-start justify-between">
                 <div>
-                  <div className="text-xs font-medium text-[#6B7280] uppercase tracking-wide mb-1"
+                  <div className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1"
                     style={{ fontFamily: "'Inter', sans-serif" }}>{label}</div>
                   <div className="text-2xl font-bold" style={{ fontFamily: "'Space Grotesk', sans-serif", color }}>{value}</div>
                 </div>
-                <div className="w-10 h-10 rounded-lg flex items-center justify-center" style={{ background: bg }}>
+                <div className="w-10 h-10 rounded-sm flex items-center justify-center" style={{ background: bg }}>
                   <Icon size={18} style={{ color }} />
                 </div>
               </div>
@@ -63,20 +67,24 @@ export default function Orders() {
         {/* Filters */}
         <div className="flex gap-3 flex-wrap items-center">
           <select value={supplier} onChange={e => setSupplier(e.target.value)}
-            className="px-3 py-2 text-sm rounded-lg border border-[#E5E3DF] bg-white text-[#1C1C1E] focus:outline-none focus:border-[#0E4D4D]"
+            className="px-3 py-2 text-sm rounded-sm border border-border bg-background text-foreground focus:outline-none focus:border-[var(--frsh-red)]"
             style={{ fontFamily: "'Inter', sans-serif" }}>
             {SUPPLIERS.map(s => <option key={s}>{s}</option>)}
           </select>
           <select value={status} onChange={e => setStatus(e.target.value)}
-            className="px-3 py-2 text-sm rounded-lg border border-[#E5E3DF] bg-white text-[#1C1C1E] focus:outline-none focus:border-[#0E4D4D]"
+            className="px-3 py-2 text-sm rounded-sm border border-border bg-background text-foreground focus:outline-none focus:border-[var(--frsh-red)]"
             style={{ fontFamily: "'Inter', sans-serif" }}>
             {STATUSES.map(s => <option key={s}>{s}</option>)}
           </select>
-          <div className="flex rounded-lg border border-[#E5E3DF] overflow-hidden ml-auto">
+          <div className="flex rounded-sm border border-border overflow-hidden ml-auto">
             {(["date", "total", "eta"] as const).map(s => (
               <button key={s} onClick={() => setSortBy(s)}
-                className={`px-3 py-2 text-xs font-medium capitalize transition-colors ${sortBy === s ? "bg-[#0E4D4D] text-white" : "text-[#6B7280] hover:bg-[#F4F3F0]"}`}
-                style={{ fontFamily: "'Inter', sans-serif" }}>
+                className="px-3 py-2 text-xs font-medium capitalize transition-colors"
+                style={{
+                  background: sortBy === s ? "var(--frsh-red)" : "transparent",
+                  color: sortBy === s ? "white" : "var(--muted-foreground)",
+                  fontFamily: "'Inter', sans-serif",
+                }}>
                 Sort: {s}
               </button>
             ))}
@@ -84,7 +92,7 @@ export default function Orders() {
         </div>
 
         {/* Table */}
-        <div className="bg-white rounded-xl border border-[#E5E3DF] shadow-sm overflow-hidden animate-fade-up">
+        <div className="bg-card rounded-lg border border-border shadow-sm overflow-hidden animate-fade-up">
           <div className="overflow-x-auto">
             <table className="w-full data-table">
               <thead>
@@ -106,34 +114,39 @@ export default function Orders() {
               </thead>
               <tbody>
                 {filtered.map((o, i) => (
-                  <tr key={o.po_number} className={i % 2 === 0 ? "" : "bg-[#FAFAF8]/60"}>
+                  <tr key={o.po_number} className={i % 2 === 0 ? "" : "bg-muted/20"}>
                     <td>
-                      <span className="font-bold text-[#0E4D4D]" style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>
+                      <span className="font-bold" style={{ color: "var(--frsh-red)", fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>
                         {o.po_number}
                       </span>
                     </td>
-                    <td className="text-[#6B7280]" style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>{o.order_date}</td>
-                    <td className="font-medium text-[#1C1C1E]">{o.supplier}</td>
+                    <td className="text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>{o.order_date}</td>
+                    <td className="font-medium text-foreground">{o.supplier}</td>
                     <td>
-                      <span className="text-[#0E4D4D]" style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>{o.sku}</span>
+                      <span style={{ color: "var(--frsh-bronze)", fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>{o.sku}</span>
                     </td>
-                    <td className="text-[#1C1C1E]">{o.product}</td>
-                    <td className="text-right font-bold" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{o.qty}</td>
-                    <td className="text-right text-[#6B7280]" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>${o.unit_cost}</td>
-                    <td className="text-right font-bold text-[#0E4D4D]" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>
+                    <td className="text-foreground">{o.product}</td>
+                    <td className="text-right font-bold text-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{o.qty}</td>
+                    <td className="text-right text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>${o.unit_cost}</td>
+                    <td className="text-right font-bold" style={{ color: "var(--frsh-red)", fontFamily: "'IBM Plex Mono', monospace" }}>
                       ${o.order_total.toLocaleString()}
                     </td>
-                    <td className="text-[#6B7280]" style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>{o.eta}</td>
-                    <td className="text-[#9CA3AF]" style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>
+                    <td className="text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>{o.eta}</td>
+                    <td className="text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>
                       {o.received_date || "—"}
                     </td>
-                    <td className="text-right text-[#6B7280]" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>
+                    <td className="text-right text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>
                       {o.days_to_ship ?? "—"}
                     </td>
                     <td><StatusBadge status={o.status} /></td>
                     <td>
-                      <span className={`text-xs font-medium px-2 py-0.5 rounded ${o.priority === "High" ? "bg-[#FEE2E2] text-[#991B1B]" : "bg-[#F4F3F0] text-[#6B7280]"}`}
-                        style={{ fontFamily: "'Inter', sans-serif" }}>
+                      <span
+                        className="text-xs font-medium px-2 py-0.5 rounded-sm"
+                        style={{
+                          background: o.priority === "High" ? (isDark ? "#2E1A18" : "#FEE2E2") : "var(--muted)",
+                          color: o.priority === "High" ? (isDark ? "#E04535" : "#991B1B") : "var(--muted-foreground)",
+                          fontFamily: "'Inter', sans-serif",
+                        }}>
                         {o.priority}
                       </span>
                     </td>
@@ -141,11 +154,11 @@ export default function Orders() {
                 ))}
               </tbody>
               <tfoot>
-                <tr className="bg-[#F4F9F9]">
-                  <td colSpan={7} className="px-4 py-3 font-bold text-[#1C1C1E]" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
+                <tr style={{ background: isDark ? "rgba(200,57,43,0.12)" : "rgba(200,57,43,0.06)" }}>
+                  <td colSpan={7} className="px-4 py-3 font-bold text-foreground" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
                     Subtotal ({filtered.length} POs)
                   </td>
-                  <td className="px-4 py-3 text-right font-bold text-[#0E4D4D]" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>
+                  <td className="px-4 py-3 text-right font-bold" style={{ color: "var(--frsh-red)", fontFamily: "'IBM Plex Mono', monospace" }}>
                     ${totalValue.toLocaleString()}
                   </td>
                   <td colSpan={5} />
@@ -161,27 +174,28 @@ export default function Orders() {
             const supOrders = orders.filter(o => o.supplier === sup);
             const supTotal = supOrders.reduce((s, o) => s + o.order_total, 0);
             const delivered = supOrders.filter(o => o.status.includes("Delivered")).length;
+            const pct = (supTotal / stats.totalOrderValue) * 100;
             return (
-              <div key={sup} className="bg-white rounded-xl border border-[#E5E3DF] p-4 shadow-sm">
+              <div key={sup} className="bg-card rounded-lg border border-border p-4 shadow-sm">
                 <div className="flex items-start justify-between mb-3">
                   <div>
-                    <div className="font-bold text-[#1C1C1E]" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>{sup}</div>
-                    <div className="text-xs text-[#9CA3AF]" style={{ fontFamily: "'Inter', sans-serif" }}>
+                    <div className="font-bold text-foreground" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>{sup}</div>
+                    <div className="text-xs text-muted-foreground" style={{ fontFamily: "'Inter', sans-serif" }}>
                       {supOrders.length} POs · {delivered} delivered
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="font-bold text-[#0E4D4D]" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>
+                    <div className="font-bold" style={{ color: "var(--frsh-red)", fontFamily: "'IBM Plex Mono', monospace" }}>
                       ${supTotal.toLocaleString()}
                     </div>
-                    <div className="text-xs text-[#9CA3AF]" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>
-                      {Math.round((supTotal / stats.totalOrderValue) * 100)}% of total
+                    <div className="text-xs text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>
+                      {Math.round(pct)}% of total
                     </div>
                   </div>
                 </div>
-                <div className="h-2 rounded-full bg-[#F4F3F0] overflow-hidden">
-                  <div className="h-full rounded-full bg-[#0E4D4D] transition-all duration-700"
-                    style={{ width: `${(supTotal / stats.totalOrderValue) * 100}%` }} />
+                <div className="h-2 rounded-full bg-muted overflow-hidden">
+                  <div className="h-full rounded-full transition-all duration-700"
+                    style={{ width: `${pct}%`, background: "var(--frsh-red)" }} />
                 </div>
                 <div className="flex gap-2 mt-3 flex-wrap">
                   {supOrders.map(o => (

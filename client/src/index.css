@@ -1,8 +1,13 @@
-/* FRSH CO — Order 2121 Dashboard
-   Design: Clean-Room Operations
-   Primary: Deep Teal #0E4D4D | Accent: Coral #E8533A
-   Fonts: Space Grotesk (headings) + Inter (body) + IBM Plex Mono (data)
-*/
+/*
+ * FRSH CO — Order 2121 Dashboard
+ * Design: FRSH Tienda Madrid — Raw Materiality
+ * 
+ * Light Mode: Warm stone neutrals — sand, plaster, linen, warm charcoal
+ * Dark Mode: Cave charcoal — deep warm black, stone grey, amber accents
+ * Accent: FRSH Red (#C8392B) — bold, editorial, from store signage
+ * Secondary: Walnut Bronze (#8B7355) — warm wood tones
+ * Typography: Space Grotesk (headings) / Inter (body) / IBM Plex Mono (data)
+ */
 
 @import "tailwindcss";
 @import "tw-animate-css";
@@ -48,54 +53,131 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
+/* ─── LIGHT MODE: Warm Stone / Plaster ─── */
 :root {
   --radius: 0.5rem;
-  /* Brand colors */
-  --teal: #0E4D4D;
-  --teal-light: #1A6B6B;
-  --teal-muted: #E8F4F4;
-  --coral: #E8533A;
-  --coral-light: #F07A65;
-  --coral-muted: #FEF0ED;
-  --warm-white: #FAFAF8;
-  --warm-gray: #F4F3F0;
-  --charcoal: #1C1C1E;
-  --mid-gray: #6B7280;
-  --light-border: #E5E3DF;
 
-  /* Semantic tokens */
-  --background: oklch(0.99 0.003 80);
-  --foreground: oklch(0.15 0.01 65);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.15 0.01 65);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.15 0.01 65);
-  --primary: oklch(0.32 0.07 180);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.96 0.005 80);
-  --secondary-foreground: oklch(0.3 0.01 65);
-  --muted: oklch(0.96 0.005 80);
-  --muted-foreground: oklch(0.5 0.01 65);
-  --accent: oklch(0.62 0.18 25);
-  --accent-foreground: oklch(0.99 0 0);
-  --destructive: oklch(0.62 0.18 25);
-  --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(0.91 0.005 80);
-  --input: oklch(0.91 0.005 80);
-  --ring: oklch(0.32 0.07 180);
-  --sidebar: oklch(0.22 0.06 180);
-  --sidebar-foreground: oklch(0.92 0.01 180);
-  --sidebar-primary: oklch(0.99 0 0);
-  --sidebar-primary-foreground: oklch(0.22 0.06 180);
-  --sidebar-accent: oklch(0.28 0.07 180);
-  --sidebar-accent-foreground: oklch(0.92 0.01 180);
-  --sidebar-border: oklch(0.28 0.06 180);
-  --sidebar-ring: oklch(0.62 0.18 25);
-  --chart-1: oklch(0.32 0.07 180);
-  --chart-2: oklch(0.62 0.18 25);
-  --chart-3: oklch(0.55 0.12 150);
-  --chart-4: oklch(0.65 0.1 240);
-  --chart-5: oklch(0.7 0.08 50);
+  /* FRSH Brand Colors */
+  --frsh-red: #C8392B;
+  --frsh-red-hover: #A02E22;
+  --frsh-red-light: #F5E8E6;
+  --frsh-bronze: #8B7355;
+  --frsh-bronze-light: #F0EAE0;
+
+  /* Backgrounds — warm linen/plaster */
+  --background: oklch(0.965 0.008 75);        /* #F5F2EE warm linen */
+  --foreground: oklch(0.16 0.012 60);          /* #1A1714 near-black warm */
+
+  /* Cards — sand/plaster */
+  --card: oklch(0.945 0.010 75);              /* #EEEBE5 sand */
+  --card-foreground: oklch(0.16 0.012 60);
+
+  --popover: oklch(0.945 0.010 75);
+  --popover-foreground: oklch(0.16 0.012 60);
+
+  /* Primary — FRSH Red */
+  --primary: oklch(0.48 0.18 25);             /* #C8392B */
+  --primary-foreground: oklch(0.98 0.003 75);
+
+  /* Secondary — warm taupe */
+  --secondary: oklch(0.91 0.012 70);          /* #E4DFD6 warm stone */
+  --secondary-foreground: oklch(0.30 0.015 60);
+
+  /* Muted */
+  --muted: oklch(0.91 0.012 70);
+  --muted-foreground: oklch(0.52 0.018 65);   /* #6B6560 warm taupe */
+
+  /* Accent — walnut bronze */
+  --accent: oklch(0.91 0.012 70);
+  --accent-foreground: oklch(0.16 0.012 60);
+
+  /* Destructive */
+  --destructive: oklch(0.48 0.18 25);
+  --destructive-foreground: oklch(0.98 0.003 75);
+
+  /* Borders */
+  --border: oklch(0.86 0.014 70);             /* #DDD8CF warm stone edge */
+  --input: oklch(0.86 0.014 70);
+  --ring: oklch(0.48 0.18 25);               /* FRSH Red ring */
+
+  /* Charts — warm earth palette */
+  --chart-1: oklch(0.48 0.18 25);            /* FRSH Red */
+  --chart-2: oklch(0.55 0.09 65);            /* Bronze */
+  --chart-3: oklch(0.48 0.08 145);           /* Sage green */
+  --chart-4: oklch(0.45 0.06 200);           /* Slate teal */
+  --chart-5: oklch(0.58 0.07 80);            /* Warm sand */
+
+  /* Sidebar — dark warm charcoal */
+  --sidebar: oklch(0.16 0.012 60);            /* #1A1714 */
+  --sidebar-foreground: oklch(0.93 0.008 75);
+  --sidebar-primary: oklch(0.48 0.18 25);
+  --sidebar-primary-foreground: oklch(0.98 0.003 75);
+  --sidebar-accent: oklch(0.22 0.012 60);
+  --sidebar-accent-foreground: oklch(0.93 0.008 75);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.48 0.18 25);
+}
+
+/* ─── DARK MODE: Cave Charcoal ─── */
+.dark {
+  --frsh-red: #E04535;
+  --frsh-red-hover: #C8392B;
+  --frsh-red-light: #2E1A18;
+  --frsh-bronze: #A08B6A;
+  --frsh-bronze-light: #1E1A14;
+
+  /* Backgrounds — deep cave */
+  --background: oklch(0.115 0.010 55);        /* #141210 deep cave */
+  --foreground: oklch(0.93 0.008 75);         /* #F0EDE8 warm off-white */
+
+  /* Cards — dark stone */
+  --card: oklch(0.155 0.010 58);              /* #1E1B18 dark stone */
+  --card-foreground: oklch(0.93 0.008 75);
+
+  --popover: oklch(0.155 0.010 58);
+  --popover-foreground: oklch(0.93 0.008 75);
+
+  /* Primary — brighter red for dark bg */
+  --primary: oklch(0.55 0.20 25);             /* #E04535 */
+  --primary-foreground: oklch(0.98 0.003 75);
+
+  /* Secondary */
+  --secondary: oklch(0.21 0.012 58);          /* #2A2622 */
+  --secondary-foreground: oklch(0.75 0.012 70);
+
+  /* Muted */
+  --muted: oklch(0.21 0.012 58);
+  --muted-foreground: oklch(0.62 0.015 65);   /* #A09890 warm stone */
+
+  /* Accent */
+  --accent: oklch(0.21 0.012 58);
+  --accent-foreground: oklch(0.93 0.008 75);
+
+  /* Destructive */
+  --destructive: oklch(0.60 0.20 25);
+  --destructive-foreground: oklch(0.98 0.003 75);
+
+  /* Borders */
+  --border: oklch(1 0 0 / 10%);              /* #2E2A25 dark edge */
+  --input: oklch(1 0 0 / 12%);
+  --ring: oklch(0.55 0.20 25);
+
+  /* Charts — warm dark palette */
+  --chart-1: oklch(0.55 0.20 25);            /* FRSH Red bright */
+  --chart-2: oklch(0.62 0.09 70);            /* Warm gold */
+  --chart-3: oklch(0.55 0.08 145);           /* Sage */
+  --chart-4: oklch(0.52 0.07 200);           /* Teal */
+  --chart-5: oklch(0.65 0.07 80);            /* Sand */
+
+  /* Sidebar — deepest cave */
+  --sidebar: oklch(0.09 0.008 55);            /* #0E0C0A */
+  --sidebar-foreground: oklch(0.88 0.008 75);
+  --sidebar-primary: oklch(0.55 0.20 25);
+  --sidebar-primary-foreground: oklch(0.98 0.003 75);
+  --sidebar-accent: oklch(0.155 0.010 58);
+  --sidebar-accent-foreground: oklch(0.88 0.008 75);
+  --sidebar-border: oklch(1 0 0 / 8%);
+  --sidebar-ring: oklch(0.55 0.20 25);
 }
 
 @layer base {
@@ -106,18 +188,15 @@
     @apply bg-background text-foreground;
     font-family: 'Inter', sans-serif;
   }
-  h1, h2, h3, h4, h5, h6 {
-    font-family: 'Space Grotesk', sans-serif;
-  }
-  .font-mono, code, .sku, .po-number {
-    font-family: 'IBM Plex Mono', monospace;
-  }
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]),
   [type="button"]:not(:disabled),
   [type="submit"]:not(:disabled),
+  [type="reset"]:not(:disabled),
   a[href],
-  select:not(:disabled) {
+  select:not(:disabled),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled) {
     @apply cursor-pointer;
   }
 }
@@ -130,90 +209,82 @@
     padding-left: 1rem;
     padding-right: 1rem;
   }
+
   .flex {
     min-height: 0;
     min-width: 0;
   }
+
   @media (min-width: 640px) {
-    .container { padding-left: 1.5rem; padding-right: 1.5rem; }
+    .container {
+      padding-left: 1.5rem;
+      padding-right: 1.5rem;
+    }
   }
+
   @media (min-width: 1024px) {
-    .container { padding-left: 2rem; padding-right: 2rem; max-width: 1400px; }
+    .container {
+      padding-left: 2rem;
+      padding-right: 2rem;
+      max-width: 1280px;
+    }
   }
 
-  /* Status badge */
-  .status-badge {
-    @apply inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium;
-    font-family: 'Inter', sans-serif;
-  }
-
-  /* Category border accent */
-  .category-accent-tops { border-left: 3px solid #0E4D4D; }
-  .category-accent-outerwear { border-left: 3px solid #7C3D2E; }
-  .category-accent-knitwear { border-left: 3px solid #4A6741; }
-
-  /* Size pill */
-  .size-pill {
-    @apply inline-flex items-center justify-center w-8 h-6 rounded text-xs font-semibold;
-    font-family: 'IBM Plex Mono', monospace;
-  }
-
-  /* Sidebar nav item */
-  .nav-item {
-    @apply flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-all duration-150;
-  }
-  .nav-item:hover {
-    background: oklch(0.28 0.07 180);
-    color: white;
-  }
-  .nav-item.active {
-    background: oklch(0.28 0.07 180);
-    color: white;
-  }
-
-  /* KPI card */
+  /* ─── KPI Card ─── */
   .kpi-card {
-    @apply bg-white rounded-xl p-5 shadow-sm border border-[#E5E3DF];
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    padding: 1.25rem;
+    box-shadow: 0 1px 3px oklch(0 0 0 / 6%), 0 1px 2px oklch(0 0 0 / 4%);
+    transition: box-shadow 0.15s ease, transform 0.15s ease;
   }
   .kpi-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 24px rgba(14,77,77,0.1);
+    box-shadow: 0 4px 12px oklch(0 0 0 / 10%);
+    transform: translateY(-1px);
   }
 
-  /* Data table */
-  .data-table th {
-    @apply text-xs font-semibold uppercase tracking-wider text-[#6B7280] bg-[#F4F3F0] px-4 py-3;
+  /* ─── Data Table ─── */
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
     font-family: 'Inter', sans-serif;
+    font-size: 13px;
   }
-  .data-table td {
-    @apply px-4 py-3 text-sm border-b border-[#E5E3DF];
+  .data-table thead tr {
+    background: var(--muted);
+    border-bottom: 1px solid var(--border);
   }
-  .data-table tr:hover td {
-    background: #F4F9F9;
+  .data-table thead th {
+    padding: 10px 16px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted-foreground);
+    white-space: nowrap;
   }
-  .data-table tr:last-child td {
-    border-bottom: none;
+  .data-table tbody tr {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.1s ease;
   }
-}
+  .data-table tbody tr:hover {
+    background: var(--accent);
+  }
+  .data-table tbody td {
+    padding: 10px 16px;
+    color: var(--foreground);
+    vertical-align: middle;
+  }
 
-/* Scrollbar */
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #C8C6C0; border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: #0E4D4D; }
-
-/* Animations */
-@keyframes fadeSlideUp {
-  from { opacity: 0; transform: translateY(12px); }
-  to { opacity: 1; transform: translateY(0); }
+  /* ─── Animations ─── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .animate-fade-up          { animation: fadeUp 0.4s ease both; }
+  .animate-fade-up-delay-1  { animation: fadeUp 0.4s ease 0.07s both; }
+  .animate-fade-up-delay-2  { animation: fadeUp 0.4s ease 0.14s both; }
+  .animate-fade-up-delay-3  { animation: fadeUp 0.4s ease 0.21s both; }
+  .animate-fade-up-delay-4  { animation: fadeUp 0.4s ease 0.28s both; }
 }
-.animate-fade-up {
-  animation: fadeSlideUp 0.4s ease forwards;
-}
-.animate-fade-up-delay-1 { animation: fadeSlideUp 0.4s ease 0.05s forwards; opacity: 0; }
-.animate-fade-up-delay-2 { animation: fadeSlideUp 0.4s ease 0.1s forwards; opacity: 0; }
-.animate-fade-up-delay-3 { animation: fadeSlideUp 0.4s ease 0.15s forwards; opacity: 0; }
-.animate-fade-up-delay-4 { animation: fadeSlideUp 0.4s ease 0.2s forwards; opacity: 0; }
-.animate-fade-up-delay-5 { animation: fadeSlideUp 0.4s ease 0.25s forwards; opacity: 0; }
-.animate-fade-up-delay-6 { animation: fadeSlideUp 0.4s ease 0.3s forwards; opacity: 0; }
