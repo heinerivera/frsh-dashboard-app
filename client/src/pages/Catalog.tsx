@@ -1,7 +1,7 @@
-// Product Catalog page — FRSH Logo Palette (Periwinkle + Blush Beige)
+// Product Catalog — Midnight Neon Theme
 import { useState } from "react";
 import { Search } from "lucide-react";
-import { products, categoryColors } from "@/lib/data";
+import { products, categoryColors, NEON } from "@/lib/data";
 import StatusBadge from "@/components/StatusBadge";
 
 const ALL_CATEGORIES = ["All", "Tops", "Outerwear", "Knitwear"];
@@ -41,9 +41,9 @@ export default function Catalog() {
               <button key={cat} onClick={() => setCategory(cat === category ? "All" : cat)}
                 className="px-3 py-1.5 rounded-sm text-xs font-medium border transition-all"
                 style={{
-                  border: category === cat ? "1px solid var(--frsh-primary)" : "1px solid var(--border)",
-                  background: category === cat ? "var(--frsh-primary)" : "transparent",
-                  color: category === cat ? "white" : "var(--muted-foreground)",
+                  border: category === cat ? `1px solid ${NEON.blue}` : "1px solid var(--border)",
+                  background: category === cat ? NEON.blue : "transparent",
+                  color: category === cat ? "#000" : "var(--muted-foreground)",
                   fontFamily: "'Inter', sans-serif",
                 }}>
                 {cat}
@@ -60,18 +60,18 @@ export default function Catalog() {
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder="Search SKU, name, color…"
-              className="w-full pl-9 pr-4 py-2 text-sm rounded-sm border border-border bg-background text-foreground focus:outline-none focus:border-[var(--frsh-primary)] focus:ring-1 focus:ring-[var(--frsh-primary)]/20"
-              style={{ fontFamily: "'Inter', sans-serif" }}
+              className="w-full pl-9 pr-4 py-2 text-sm rounded-lg border border-border bg-background text-foreground focus:outline-none transition-colors"
+              style={{ fontFamily: "'Inter', sans-serif", borderColor: "rgba(0,212,255,0.15)" }}
             />
           </div>
           <select value={season} onChange={e => setSeason(e.target.value)}
-            className="px-3 py-2 text-sm rounded-sm border border-border bg-background text-foreground focus:outline-none focus:border-[var(--frsh-primary)]"
-            style={{ fontFamily: "'Inter', sans-serif" }}>
+            className="px-3 py-2 text-sm rounded-lg border border-border bg-background text-foreground focus:outline-none"
+            style={{ fontFamily: "'Inter', sans-serif", borderColor: "rgba(0,212,255,0.15)" }}>
             {ALL_SEASONS.map(s => <option key={s}>{s}</option>)}
           </select>
           <select value={lifecycle} onChange={e => setLifecycle(e.target.value)}
-            className="px-3 py-2 text-sm rounded-sm border border-border bg-background text-foreground focus:outline-none focus:border-[var(--frsh-primary)]"
-            style={{ fontFamily: "'Inter', sans-serif" }}>
+            className="px-3 py-2 text-sm rounded-lg border border-border bg-background text-foreground focus:outline-none"
+            style={{ fontFamily: "'Inter', sans-serif", borderColor: "rgba(0,212,255,0.15)" }}>
             {ALL_LIFECYCLE.map(l => <option key={l}>{l}</option>)}
           </select>
         </div>
@@ -79,7 +79,7 @@ export default function Catalog() {
 
       {/* Table */}
       <div className="flex-1 px-6 py-5">
-        <div className="bg-card rounded-lg border border-border shadow-sm overflow-hidden animate-fade-up">
+        <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden animate-fade-up">
           <div className="overflow-x-auto">
             <table className="w-full data-table">
               <thead>
@@ -89,8 +89,8 @@ export default function Catalog() {
                   <th className="text-left">Category</th>
                   <th className="text-left">Color</th>
                   <th className="text-left">Material</th>
-                  <th className="text-right">Unit Cost</th>
-                  <th className="text-right">Retail</th>
+                  <th className="text-right">Unit Cost €</th>
+                  <th className="text-right">Retail $</th>
                   <th className="text-right">Margin</th>
                   <th className="text-left">Season</th>
                   <th className="text-left">Launch</th>
@@ -100,17 +100,17 @@ export default function Catalog() {
               </thead>
               <tbody>
                 {filtered.map((p, i) => {
-                  const catColor = categoryColors[p.category] || "var(--frsh-primary)";
+                  const catColor = categoryColors[p.category] || NEON.blue;
                   return (
-                    <tr key={p.sku} className={i % 2 === 0 ? "" : "bg-muted/30"}>
+                    <tr key={p.sku} className={i % 2 === 0 ? "" : "bg-muted/10"}>
                       <td>
-                        <span className="font-medium" style={{ color: "var(--frsh-primary)", fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>
+                        <span className="font-medium" style={{ color: NEON.blue, fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>
                           {p.sku}
                         </span>
                       </td>
                       <td>
                         <div className="flex items-center gap-2">
-                          <div className="w-1 h-8 rounded-full flex-shrink-0" style={{ background: catColor }} />
+                          <div className="w-1 h-8 rounded-full flex-shrink-0" style={{ background: catColor, boxShadow: `0 0 6px ${catColor}60` }} />
                           <span className="font-semibold text-foreground" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
                             {p.name.split(" — ")[0]}
                           </span>
@@ -118,21 +118,21 @@ export default function Catalog() {
                       </td>
                       <td>
                         <span className="text-xs font-medium px-2 py-0.5 rounded-sm" style={{
-                          background: `${catColor}20`, color: catColor, fontFamily: "'Inter', sans-serif"
+                          background: `${catColor}18`, color: catColor, fontFamily: "'Inter', sans-serif"
                         }}>
                           {p.category}
                         </span>
                       </td>
                       <td className="text-foreground">{p.color}</td>
                       <td className="text-muted-foreground text-xs">{p.material}</td>
-                      <td className="text-right font-medium text-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>${p.unit_cost}</td>
-                      <td className="text-right font-medium" style={{ color: "var(--frsh-primary)", fontFamily: "'IBM Plex Mono', monospace" }}>${p.retail_price}</td>
-                      <td className="text-right font-bold" style={{ color: "var(--frsh-secondary-deep)", fontFamily: "'IBM Plex Mono', monospace" }}>
+                      <td className="text-right font-medium text-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>€{p.unit_cost}</td>
+                      <td className="text-right font-medium" style={{ color: NEON.green, fontFamily: "'IBM Plex Mono', monospace" }}>${p.retail_price}</td>
+                      <td className="text-right font-bold" style={{ color: NEON.yellow, fontFamily: "'IBM Plex Mono', monospace" }}>
                         {p.margin_pct.toFixed(1)}%
                       </td>
                       <td>
-                        <span className="text-xs font-medium px-2 py-0.5 rounded-sm bg-muted text-muted-foreground"
-                          style={{ fontFamily: "'IBM Plex Mono', monospace" }}>
+                        <span className="text-xs font-medium px-2 py-0.5 rounded-sm"
+                          style={{ background: "rgba(191,95,255,0.1)", color: NEON.purple, fontFamily: "'IBM Plex Mono', monospace" }}>
                           {p.season}
                         </span>
                       </td>
@@ -157,9 +157,9 @@ export default function Catalog() {
               Showing {filtered.length} of {products.length} SKUs
             </span>
             <div className="flex gap-4 text-xs text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>
-              <span>Avg Cost: <strong style={{ color: "var(--frsh-secondary-deep)" }}>${(products.reduce((s, p) => s + p.unit_cost, 0) / products.length).toFixed(2)}</strong></span>
-              <span>Avg Retail: <strong style={{ color: "var(--frsh-primary)" }}>${(products.reduce((s, p) => s + p.retail_price, 0) / products.length).toFixed(2)}</strong></span>
-              <span>Avg Margin: <strong style={{ color: "var(--frsh-secondary-deep)" }}>{(products.reduce((s, p) => s + p.margin_pct, 0) / products.length).toFixed(1)}%</strong></span>
+              <span>Avg Cost: <strong style={{ color: NEON.yellow }}>€{(products.reduce((s, p) => s + p.unit_cost, 0) / products.length).toFixed(2)}</strong></span>
+              <span>Avg Retail: <strong style={{ color: NEON.green }}>${(products.reduce((s, p) => s + p.retail_price, 0) / products.length).toFixed(2)}</strong></span>
+              <span>Avg Margin: <strong style={{ color: NEON.blue }}>{(products.reduce((s, p) => s + p.margin_pct, 0) / products.length).toFixed(1)}%</strong></span>
             </div>
           </div>
         </div>

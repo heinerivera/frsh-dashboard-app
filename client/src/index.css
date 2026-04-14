@@ -1,20 +1,22 @@
-/*
- * FRSH CO — Order 2121 Dashboard
- * Design: Brand Logo Palette
- *
- * Primary:   Periwinkle Blue  #A8B4D4  (logo border/text color)
- * Secondary: Blush Beige      #E8D5C8  (logo fill/background)
- *
- * Light Mode: Blush beige backgrounds, periwinkle accents, deep navy text
- * Dark Mode:  Deep navy/slate backgrounds, soft periwinkle accents, warm off-white text
- *
- * Typography: Space Grotesk (headings) / Inter (body) / IBM Plex Mono (data)
- */
-
 @import "tailwindcss";
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
+
+/*
+ * FRSH CO — Midnight Neon Theme
+ * Background: Deep midnight navy #080C14 / pure black #050508
+ * Card: #0D1220 / #111827
+ * Border: #1E2A40 / #1A2235
+ * Neon accents:
+ *   --frsh-neon-blue:   #00D4FF  (electric cyan)
+ *   --frsh-neon-green:  #39FF14  (acid green)
+ *   --frsh-neon-pink:   #FF2D78  (hot pink)
+ *   --frsh-neon-yellow: #FFE600  (electric yellow)
+ *   --frsh-neon-purple: #BF5FFF  (violet)
+ *   --frsh-neon-orange: #FF6B1A  (neon orange)
+ * Typography: Space Grotesk (headings) · Inter (body) · IBM Plex Mono (data)
+ */
 
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
@@ -55,133 +57,93 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
-/* ─── LIGHT MODE: Blush Beige + Periwinkle ─── */
-:root {
-  --radius: 0.625rem;
+/* ── NEON CUSTOM PROPERTIES ── */
+:root,
+.dark {
+  --frsh-neon-blue:   #00D4FF;
+  --frsh-neon-green:  #39FF14;
+  --frsh-neon-pink:   #FF2D78;
+  --frsh-neon-yellow: #FFE600;
+  --frsh-neon-purple: #BF5FFF;
+  --frsh-neon-orange: #FF6B1A;
 
-  /* Brand tokens */
-  --frsh-primary:       #8A96BC;   /* periwinkle — slightly deepened for contrast */
-  --frsh-primary-hover: #6E7AA8;
-  --frsh-primary-light: #EEF0F8;   /* very light periwinkle tint */
-  --frsh-secondary:     #E8D5C8;   /* blush beige */
-  --frsh-secondary-deep:#C9B5A8;   /* deeper blush for borders */
-  --frsh-secondary-light:#F5EDE8;  /* lightest blush */
-
-  /* Backgrounds */
-  --background:  oklch(0.975 0.006 30);   /* warm blush white #F8F3F0 */
-  --foreground:  oklch(0.22 0.020 260);   /* deep navy #2A2E45 */
-
-  /* Cards */
-  --card:             oklch(0.99 0.004 30);   /* near-white blush #FBF8F6 */
-  --card-foreground:  oklch(0.22 0.020 260);
-
-  --popover:          oklch(0.99 0.004 30);
-  --popover-foreground: oklch(0.22 0.020 260);
-
-  /* Primary — periwinkle */
-  --primary:          oklch(0.65 0.075 265);  /* #8A96BC */
-  --primary-foreground: oklch(0.99 0.002 30);
-
-  /* Secondary — blush */
-  --secondary:        oklch(0.91 0.025 30);   /* #E8D5C8 */
-  --secondary-foreground: oklch(0.30 0.020 260);
-
-  /* Muted */
-  --muted:            oklch(0.94 0.015 30);   /* #EEE5DF */
-  --muted-foreground: oklch(0.52 0.025 260);  /* #7A7F9A */
-
-  /* Accent */
-  --accent:           oklch(0.94 0.015 30);
-  --accent-foreground: oklch(0.22 0.020 260);
-
-  /* Destructive */
-  --destructive:      oklch(0.58 0.18 25);
-  --destructive-foreground: oklch(0.99 0 0);
-
-  /* Borders */
-  --border: oklch(0.88 0.020 30);    /* #DDD0C8 warm blush border */
-  --input:  oklch(0.88 0.020 30);
-  --ring:   oklch(0.65 0.075 265);   /* periwinkle ring */
-
-  /* Charts — brand palette */
-  --chart-1: oklch(0.65 0.075 265);  /* periwinkle */
-  --chart-2: oklch(0.78 0.055 30);   /* blush */
-  --chart-3: oklch(0.60 0.060 200);  /* dusty teal */
-  --chart-4: oklch(0.70 0.060 310);  /* soft mauve */
-  --chart-5: oklch(0.72 0.050 145);  /* sage */
-
-  /* Sidebar — deep periwinkle navy */
-  --sidebar:          oklch(0.28 0.055 265);  /* #2E3557 deep periwinkle navy */
-  --sidebar-foreground: oklch(0.95 0.008 30);
-  --sidebar-primary:  oklch(0.65 0.075 265);
-  --sidebar-primary-foreground: oklch(0.99 0.002 30);
-  --sidebar-accent:   oklch(0.34 0.055 265);
-  --sidebar-accent-foreground: oklch(0.95 0.008 30);
-  --sidebar-border:   oklch(1 0 0 / 10%);
-  --sidebar-ring:     oklch(0.65 0.075 265);
+  /* Primary interactive = neon cyan */
+  --frsh-primary:        #00D4FF;
+  --frsh-primary-glow:   rgba(0, 212, 255, 0.25);
+  --frsh-secondary-deep: #BF5FFF;
 }
 
-/* ─── DARK MODE: Deep Navy + Soft Periwinkle ─── */
+/* ── LIGHT MODE (forced dark — always dark) ── */
+:root {
+  --radius: 0.5rem;
+  --background:          oklch(0.075 0.02 250);   /* #080C14 midnight */
+  --foreground:          oklch(0.94 0.005 240);    /* near-white */
+  --card:                oklch(0.11 0.025 250);    /* #0D1220 */
+  --card-foreground:     oklch(0.94 0.005 240);
+  --popover:             oklch(0.11 0.025 250);
+  --popover-foreground:  oklch(0.94 0.005 240);
+  --primary:             oklch(0.82 0.18 200);     /* neon cyan */
+  --primary-foreground:  oklch(0.05 0.01 250);
+  --secondary:           oklch(0.14 0.025 250);
+  --secondary-foreground:oklch(0.75 0.01 240);
+  --muted:               oklch(0.16 0.02 250);
+  --muted-foreground:    oklch(0.55 0.015 240);
+  --accent:              oklch(0.16 0.02 250);
+  --accent-foreground:   oklch(0.94 0.005 240);
+  --destructive:         oklch(0.65 0.25 15);
+  --destructive-foreground: oklch(0.98 0 0);
+  --border:              oklch(0.22 0.03 250);     /* #1E2A40 */
+  --input:               oklch(0.22 0.03 250);
+  --ring:                oklch(0.82 0.18 200);
+  --chart-1:             oklch(0.82 0.18 200);     /* neon cyan */
+  --chart-2:             oklch(0.88 0.28 140);     /* neon green */
+  --chart-3:             oklch(0.65 0.28 340);     /* hot pink */
+  --chart-4:             oklch(0.75 0.25 290);     /* violet */
+  --chart-5:             oklch(0.85 0.22 60);      /* neon yellow */
+  --sidebar:             oklch(0.085 0.022 250);   /* slightly darker than bg */
+  --sidebar-foreground:  oklch(0.94 0.005 240);
+  --sidebar-primary:     oklch(0.82 0.18 200);
+  --sidebar-primary-foreground: oklch(0.05 0.01 250);
+  --sidebar-accent:      oklch(0.14 0.025 250);
+  --sidebar-accent-foreground: oklch(0.94 0.005 240);
+  --sidebar-border:      oklch(0.20 0.03 250);
+  --sidebar-ring:        oklch(0.82 0.18 200);
+}
+
+/* ── DARK MODE (same — always dark) ── */
 .dark {
-  --frsh-primary:       #A8B4D4;   /* full periwinkle on dark */
-  --frsh-primary-hover: #C0CAE8;
-  --frsh-primary-light: #1E2240;
-  --frsh-secondary:     #C9B5A8;   /* muted blush on dark */
-  --frsh-secondary-deep:#A89588;
-  --frsh-secondary-light:#2A2018;
-
-  /* Backgrounds */
-  --background:  oklch(0.145 0.025 265);  /* deep navy #171B2E */
-  --foreground:  oklch(0.93 0.010 30);    /* warm off-white #EDE8E4 */
-
-  /* Cards */
-  --card:             oklch(0.195 0.028 265);  /* #1E2340 */
-  --card-foreground:  oklch(0.93 0.010 30);
-
-  --popover:          oklch(0.195 0.028 265);
-  --popover-foreground: oklch(0.93 0.010 30);
-
-  /* Primary — brighter periwinkle */
-  --primary:          oklch(0.72 0.075 265);  /* #A8B4D4 */
-  --primary-foreground: oklch(0.145 0.025 265);
-
-  /* Secondary */
-  --secondary:        oklch(0.24 0.030 265);
-  --secondary-foreground: oklch(0.80 0.015 30);
-
-  /* Muted */
-  --muted:            oklch(0.24 0.030 265);
-  --muted-foreground: oklch(0.62 0.025 265);  /* #8A90B0 */
-
-  /* Accent */
-  --accent:           oklch(0.24 0.030 265);
-  --accent-foreground: oklch(0.93 0.010 30);
-
-  /* Destructive */
-  --destructive:      oklch(0.65 0.18 25);
-  --destructive-foreground: oklch(0.99 0 0);
-
-  /* Borders */
-  --border: oklch(1 0 0 / 10%);
-  --input:  oklch(1 0 0 / 12%);
-  --ring:   oklch(0.72 0.075 265);
-
-  /* Charts */
-  --chart-1: oklch(0.72 0.075 265);  /* periwinkle bright */
-  --chart-2: oklch(0.72 0.040 30);   /* blush muted */
-  --chart-3: oklch(0.65 0.060 200);  /* teal */
-  --chart-4: oklch(0.72 0.060 310);  /* mauve */
-  --chart-5: oklch(0.72 0.050 145);  /* sage */
-
-  /* Sidebar — darkest navy */
-  --sidebar:          oklch(0.10 0.022 265);  /* #0E1020 */
-  --sidebar-foreground: oklch(0.90 0.008 30);
-  --sidebar-primary:  oklch(0.72 0.075 265);
-  --sidebar-primary-foreground: oklch(0.145 0.025 265);
-  --sidebar-accent:   oklch(0.195 0.028 265);
-  --sidebar-accent-foreground: oklch(0.90 0.008 30);
-  --sidebar-border:   oklch(1 0 0 / 8%);
-  --sidebar-ring:     oklch(0.72 0.075 265);
+  --background:          oklch(0.075 0.02 250);
+  --foreground:          oklch(0.94 0.005 240);
+  --card:                oklch(0.11 0.025 250);
+  --card-foreground:     oklch(0.94 0.005 240);
+  --popover:             oklch(0.11 0.025 250);
+  --popover-foreground:  oklch(0.94 0.005 240);
+  --primary:             oklch(0.82 0.18 200);
+  --primary-foreground:  oklch(0.05 0.01 250);
+  --secondary:           oklch(0.14 0.025 250);
+  --secondary-foreground:oklch(0.75 0.01 240);
+  --muted:               oklch(0.16 0.02 250);
+  --muted-foreground:    oklch(0.55 0.015 240);
+  --accent:              oklch(0.16 0.02 250);
+  --accent-foreground:   oklch(0.94 0.005 240);
+  --destructive:         oklch(0.65 0.25 15);
+  --destructive-foreground: oklch(0.98 0 0);
+  --border:              oklch(0.22 0.03 250);
+  --input:               oklch(0.22 0.03 250);
+  --ring:                oklch(0.82 0.18 200);
+  --chart-1:             oklch(0.82 0.18 200);
+  --chart-2:             oklch(0.88 0.28 140);
+  --chart-3:             oklch(0.65 0.28 340);
+  --chart-4:             oklch(0.75 0.25 290);
+  --chart-5:             oklch(0.85 0.22 60);
+  --sidebar:             oklch(0.085 0.022 250);
+  --sidebar-foreground:  oklch(0.94 0.005 240);
+  --sidebar-primary:     oklch(0.82 0.18 200);
+  --sidebar-primary-foreground: oklch(0.05 0.01 250);
+  --sidebar-accent:      oklch(0.14 0.025 250);
+  --sidebar-accent-foreground: oklch(0.94 0.005 240);
+  --sidebar-border:      oklch(0.20 0.03 250);
+  --sidebar-ring:        oklch(0.82 0.18 200);
 }
 
 @layer base {
@@ -224,61 +186,81 @@
     .container { padding-left: 2rem; padding-right: 2rem; max-width: 1280px; }
   }
 
-  /* ─── KPI Card ─── */
+  /* ── KPI CARD ── */
   .kpi-card {
     background: var(--card);
     border: 1px solid var(--border);
     border-radius: 0.75rem;
     padding: 1.25rem;
-    box-shadow: 0 1px 3px oklch(0 0 0 / 5%), 0 1px 2px oklch(0 0 0 / 3%);
-    transition: box-shadow 0.15s ease, transform 0.15s ease;
+    transition: border-color 0.2s, box-shadow 0.2s;
   }
   .kpi-card:hover {
-    box-shadow: 0 4px 14px oklch(0 0 0 / 8%);
-    transform: translateY(-1px);
+    border-color: var(--frsh-primary);
+    box-shadow: 0 0 16px var(--frsh-primary-glow);
   }
 
-  /* ─── Data Table ─── */
+  /* ── DATA TABLE ── */
   .data-table {
     width: 100%;
     border-collapse: collapse;
-    font-family: 'Inter', sans-serif;
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
   .data-table thead tr {
-    background: var(--muted);
+    background: oklch(0.14 0.025 250);
     border-bottom: 1px solid var(--border);
   }
   .data-table thead th {
-    padding: 10px 16px;
-    font-size: 11px;
+    padding: 0.625rem 1rem;
+    font-size: 0.6875rem;
     font-weight: 600;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--muted-foreground);
+    color: var(--frsh-primary);
+    font-family: 'Inter', sans-serif;
     white-space: nowrap;
   }
-  .data-table tbody tr {
-    border-bottom: 1px solid var(--border);
-    transition: background 0.1s ease;
-  }
-  .data-table tbody tr:hover {
-    background: var(--accent);
-  }
   .data-table tbody td {
-    padding: 10px 16px;
+    padding: 0.625rem 1rem;
+    border-bottom: 1px solid oklch(0.18 0.02 250);
     color: var(--foreground);
     vertical-align: middle;
   }
+  .data-table tbody tr:hover {
+    background: oklch(0.14 0.025 250);
+  }
+  .data-table tfoot td {
+    padding: 0.75rem 1rem;
+    font-weight: 700;
+    border-top: 1px solid var(--border);
+  }
 
-  /* ─── Animations ─── */
-  @keyframes fadeUp {
-    from { opacity: 0; transform: translateY(10px); }
+  /* ── NEON GLOW UTILITIES ── */
+  .neon-text-blue   { color: var(--frsh-neon-blue);   text-shadow: 0 0 10px rgba(0,212,255,0.6); }
+  .neon-text-green  { color: var(--frsh-neon-green);  text-shadow: 0 0 10px rgba(57,255,20,0.5); }
+  .neon-text-pink   { color: var(--frsh-neon-pink);   text-shadow: 0 0 10px rgba(255,45,120,0.6); }
+  .neon-text-yellow { color: var(--frsh-neon-yellow); text-shadow: 0 0 10px rgba(255,230,0,0.5); }
+  .neon-text-purple { color: var(--frsh-neon-purple); text-shadow: 0 0 10px rgba(191,95,255,0.5); }
+  .neon-text-orange { color: var(--frsh-neon-orange); text-shadow: 0 0 10px rgba(255,107,26,0.5); }
+
+  .neon-border-blue   { border-color: var(--frsh-neon-blue);   box-shadow: 0 0 8px rgba(0,212,255,0.3); }
+  .neon-border-green  { border-color: var(--frsh-neon-green);  box-shadow: 0 0 8px rgba(57,255,20,0.3); }
+  .neon-border-pink   { border-color: var(--frsh-neon-pink);   box-shadow: 0 0 8px rgba(255,45,120,0.3); }
+  .neon-border-purple { border-color: var(--frsh-neon-purple); box-shadow: 0 0 8px rgba(191,95,255,0.3); }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(12px); }
     to   { opacity: 1; transform: translateY(0); }
   }
-  .animate-fade-up          { animation: fadeUp 0.35s ease both; }
-  .animate-fade-up-delay-1  { animation: fadeUp 0.35s ease 0.06s both; }
-  .animate-fade-up-delay-2  { animation: fadeUp 0.35s ease 0.12s both; }
-  .animate-fade-up-delay-3  { animation: fadeUp 0.35s ease 0.18s both; }
-  .animate-fade-up-delay-4  { animation: fadeUp 0.35s ease 0.24s both; }
+  .animate-fade-up {
+    animation: fade-up 0.35s ease-out both;
+  }
+
+  @keyframes neon-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.7; }
+  }
+  .animate-neon-pulse {
+    animation: neon-pulse 2s ease-in-out infinite;
+  }
 }

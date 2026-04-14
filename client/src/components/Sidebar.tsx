@@ -1,6 +1,5 @@
-// FRSH CO Sidebar — Brand Logo Palette
-// Deep periwinkle navy sidebar, periwinkle accent, blush secondary
-// Includes dark/light mode toggle
+// Sidebar — Midnight Neon Theme
+// bg: #060A12 deep midnight · accent: #00D4FF cyan neon · active glow
 
 import { useState } from "react";
 import { useLocation } from "wouter";
@@ -9,6 +8,7 @@ import {
   ShoppingCart, ChevronLeft, ChevronRight, TrendingUp, Sun, Moon,
 } from "lucide-react";
 import { useTheme } from "@/contexts/ThemeContext";
+import { FRSH_LOGO_URL, NEON } from "@/lib/data";
 
 const navItems = [
   { path: "/",          label: "Dashboard",       icon: LayoutDashboard },
@@ -27,29 +27,32 @@ export default function Sidebar() {
   return (
     <aside
       className="relative flex flex-col h-screen transition-all duration-300 ease-in-out flex-shrink-0"
-      style={{ width: collapsed ? "68px" : "228px", background: "var(--sidebar)" }}
+      style={{
+        width: collapsed ? "68px" : "228px",
+        background: "#060A12",
+        borderRight: "1px solid rgba(0,212,255,0.1)",
+      }}
     >
+      {/* Subtle neon grid background */}
+      <div className="absolute inset-0 pointer-events-none" style={{
+        backgroundImage: "linear-gradient(rgba(0,212,255,0.02) 1px, transparent 1px), linear-gradient(90deg, rgba(0,212,255,0.02) 1px, transparent 1px)",
+        backgroundSize: "32px 32px",
+      }} />
+
       <div className="relative flex flex-col h-full z-10">
         {/* Brand */}
-        <div className="flex items-center gap-3 px-4 py-5 border-b border-white/10">
-          <div
-            className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 font-bold text-sm"
-            style={{
-              background: "var(--frsh-secondary)",
-              color: "var(--frsh-primary)",
-              fontFamily: "'Space Grotesk', sans-serif",
-              fontSize: 15,
-            }}
-          >
-            f.
+        <div className="flex items-center gap-3 px-4 py-5" style={{ borderBottom: "1px solid rgba(0,212,255,0.1)" }}>
+          <div className="w-9 h-9 rounded-full overflow-hidden flex-shrink-0 flex items-center justify-center"
+            style={{ background: "rgba(0,212,255,0.1)", border: "1px solid rgba(0,212,255,0.2)" }}>
+            <img src={FRSH_LOGO_URL} alt="FRSH" className="w-7 h-7 object-contain" />
           </div>
           {!collapsed && (
             <div className="overflow-hidden">
-              <div className="font-bold text-base leading-tight" style={{ color: "var(--sidebar-foreground)", fontFamily: "'Space Grotesk', sans-serif" }}>
+              <div className="font-bold text-base leading-tight" style={{ color: NEON.blue, fontFamily: "'Space Grotesk', sans-serif", textShadow: `0 0 12px ${NEON.blue}60` }}>
                 frsh.
               </div>
-              <div className="text-xs leading-tight opacity-40" style={{ color: "var(--sidebar-foreground)", fontFamily: "'IBM Plex Mono', monospace" }}>
-                ORDER 2121
+              <div className="text-[10px] leading-tight" style={{ color: "rgba(0,212,255,0.4)", fontFamily: "'IBM Plex Mono', monospace" }}>
+                ORDERS 2120 · 2121
               </div>
             </div>
           )}
@@ -57,11 +60,11 @@ export default function Sidebar() {
 
         {/* Season badge */}
         {!collapsed && (
-          <div className="mx-3 mt-3 mb-1 px-3 py-1.5 rounded-md border border-white/10" style={{ background: "rgba(255,255,255,0.05)" }}>
-            <div className="text-[10px] uppercase tracking-widest opacity-40" style={{ color: "var(--sidebar-foreground)", fontFamily: "'IBM Plex Mono', monospace" }}>
+          <div className="mx-3 mt-3 mb-1 px-3 py-1.5 rounded-lg" style={{ background: "rgba(0,212,255,0.05)", border: "1px solid rgba(0,212,255,0.1)" }}>
+            <div className="text-[10px] uppercase tracking-widest" style={{ color: "rgba(0,212,255,0.4)", fontFamily: "'IBM Plex Mono', monospace" }}>
               Season
             </div>
-            <div className="text-xs font-semibold mt-0.5" style={{ color: "var(--sidebar-foreground)", fontFamily: "'Space Grotesk', sans-serif" }}>
+            <div className="text-xs font-semibold mt-0.5" style={{ color: "rgba(240,244,255,0.8)", fontFamily: "'Space Grotesk', sans-serif" }}>
               SS26 / FW26
             </div>
           </div>
@@ -75,30 +78,31 @@ export default function Sidebar() {
               <button
                 key={path}
                 onClick={() => navigate(path)}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-all duration-150 text-left"
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150 text-left"
                 style={{
-                  background: isActive ? "rgba(168,180,212,0.20)" : "transparent",
-                  color: isActive ? "var(--frsh-primary)" : "rgba(240,235,230,0.50)",
+                  background: isActive ? "rgba(0,212,255,0.12)" : "transparent",
+                  color: isActive ? NEON.blue : "rgba(240,244,255,0.4)",
                   fontFamily: "'Inter', sans-serif",
+                  boxShadow: isActive ? `inset 0 0 0 1px rgba(0,212,255,0.2)` : "none",
                 }}
                 onMouseEnter={e => {
                   if (!isActive) {
-                    (e.currentTarget as HTMLElement).style.background = "rgba(255,255,255,0.07)";
-                    (e.currentTarget as HTMLElement).style.color = "var(--sidebar-foreground)";
+                    (e.currentTarget as HTMLElement).style.background = "rgba(0,212,255,0.06)";
+                    (e.currentTarget as HTMLElement).style.color = "rgba(240,244,255,0.75)";
                   }
                 }}
                 onMouseLeave={e => {
                   if (!isActive) {
                     (e.currentTarget as HTMLElement).style.background = "transparent";
-                    (e.currentTarget as HTMLElement).style.color = "rgba(240,235,230,0.50)";
+                    (e.currentTarget as HTMLElement).style.color = "rgba(240,244,255,0.4)";
                   }
                 }}
                 title={collapsed ? label : undefined}
               >
-                <Icon size={17} className="flex-shrink-0" />
+                <Icon size={17} className="flex-shrink-0" style={{ filter: isActive ? `drop-shadow(0 0 4px ${NEON.blue})` : "none" }} />
                 {!collapsed && <span className="truncate">{label}</span>}
                 {isActive && !collapsed && (
-                  <span className="ml-auto w-1.5 h-1.5 rounded-full" style={{ background: "var(--frsh-primary)" }} />
+                  <span className="ml-auto w-1.5 h-1.5 rounded-full" style={{ background: NEON.blue, boxShadow: `0 0 6px ${NEON.blue}` }} />
                 )}
               </button>
             );
@@ -109,45 +113,53 @@ export default function Sidebar() {
         <div className="px-3 pb-2">
           <button
             onClick={toggleTheme}
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-all duration-150"
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150"
             style={{
-              background: "rgba(255,255,255,0.05)",
-              color: "rgba(240,235,230,0.55)",
+              background: "rgba(0,212,255,0.05)",
+              color: "rgba(240,244,255,0.45)",
               fontFamily: "'Inter', sans-serif",
-              border: "1px solid rgba(255,255,255,0.08)",
+              border: "1px solid rgba(0,212,255,0.1)",
             }}
             title={collapsed ? (theme === "dark" ? "Light Mode" : "Dark Mode") : undefined}
           >
             {theme === "dark" ? (
-              <Sun size={16} className="flex-shrink-0" style={{ color: "#E8D5C8" }} />
+              <Sun size={16} className="flex-shrink-0" style={{ color: NEON.yellow }} />
             ) : (
-              <Moon size={16} className="flex-shrink-0" style={{ color: "#A8B4D4" }} />
+              <Moon size={16} className="flex-shrink-0" style={{ color: NEON.blue }} />
             )}
             {!collapsed && <span>{theme === "dark" ? "Light Mode" : "Dark Mode"}</span>}
           </button>
         </div>
 
         {/* Footer */}
-        {!collapsed && (
-          <div className="px-4 py-3 border-t border-white/10">
-            <div className="text-[10px] opacity-25" style={{ color: "var(--sidebar-foreground)", fontFamily: "'IBM Plex Mono', monospace" }}>
-              2026 Production Plan
+        <div className="px-3 pb-4" style={{ borderTop: "1px solid rgba(0,212,255,0.08)" }}>
+          <div className="flex items-center gap-2 pt-3">
+            <div className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold"
+              style={{ background: NEON.blue, color: "#000", fontFamily: "'Space Grotesk', sans-serif" }}>
+              H
             </div>
-            <div className="text-[10px] opacity-20" style={{ color: "var(--sidebar-foreground)", fontFamily: "'IBM Plex Mono', monospace" }}>
-              9 SKUs · 4 Suppliers
-            </div>
+            {!collapsed && (
+              <div className="flex-1 overflow-hidden">
+                <div className="text-xs font-medium truncate" style={{ color: "rgba(240,244,255,0.7)", fontFamily: "'Inter', sans-serif" }}>Heine</div>
+                <div className="text-[10px] truncate" style={{ color: "rgba(240,244,255,0.3)", fontFamily: "'IBM Plex Mono', monospace" }}>CFO · FRSH Co.</div>
+              </div>
+            )}
           </div>
-        )}
-
-        {/* Collapse toggle */}
-        <button
-          onClick={() => setCollapsed(!collapsed)}
-          className="absolute -right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full shadow-md flex items-center justify-center transition-colors z-20"
-          style={{ background: "var(--card)", border: "1px solid var(--border)", color: "var(--muted-foreground)" }}
-        >
-          {collapsed ? <ChevronRight size={12} /> : <ChevronLeft size={12} />}
-        </button>
+        </div>
       </div>
+
+      {/* Collapse toggle */}
+      <button
+        onClick={() => setCollapsed(!collapsed)}
+        className="absolute -right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center z-20 transition-all"
+        style={{
+          background: "#0D1220",
+          border: `1px solid rgba(0,212,255,0.25)`,
+          color: NEON.blue,
+        }}
+      >
+        {collapsed ? <ChevronRight size={12} /> : <ChevronLeft size={12} />}
+      </button>
     </aside>
   );
 }

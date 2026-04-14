@@ -1,32 +1,30 @@
-// Inventory Tracker page — FRSH Tienda Madrid design
-// FRSH Logo Palette — Periwinkle Blue + Blush Beige
+// Inventory Tracker — Midnight Neon Theme
 import { useState } from "react";
-import { AlertTriangle, CheckCircle, XCircle, TrendingDown } from "lucide-react";
-import { inventory, stats } from "@/lib/data";
+import { AlertTriangle, CheckCircle, XCircle, TrendingDown, Package } from "lucide-react";
+import { inventory, stats, NEON } from "@/lib/data";
 import StatusBadge from "@/components/StatusBadge";
-import { useTheme } from "@/contexts/ThemeContext";
 
 export default function Inventory() {
-  const [filter, setFilter] = useState<"all" | "ok" | "reorder" | "out">("all");
-  const { theme } = useTheme();
-  const isDark = theme === "dark";
+  const [filter, setFilter] = useState<"all" | "received" | "pending" | "sold">("all");
+  const [orderFilter, setOrderFilter] = useState<"all" | "2121" | "2120">("all");
 
-  const filtered = inventory.filter(i => {
-    if (filter === "ok") return i.status === "✓ OK";
-    if (filter === "reorder") return i.status === "⚠ REORDER";
-    if (filter === "out") return i.status === "OUT OF STOCK";
-    return true;
+  const filtered = inventory.filter(r => {
+    const orderMatch = orderFilter === "all" || String(r.order) === orderFilter;
+    const statusMatch =
+      filter === "all" ||
+      (filter === "received" && r.received > 0) ||
+      (filter === "pending" && r.received === 0) ||
+      (filter === "sold" && r.total_sold > 0);
+    return orderMatch && statusMatch;
   });
 
   const summaryCards = [
-    { label: "Total In Stock",  value: stats.totalInStock,
-      icon: CheckCircle,  color: isDark ? "#A8B4D4" : "#3A4A7A",  bg: isDark ? "#1E2A4A" : "#DDE5F5", filter: "ok"     as const },
-    { label: "Needs Reorder",   value: inventory.filter(i => i.status === "⚠ REORDER").length,
-      icon: TrendingDown, color: isDark ? "#C9B5A8" : "#7A5A48",  bg: isDark ? "#2A1E18" : "#F5EDE8", filter: "reorder" as const },
-    { label: "Out of Stock",    value: inventory.filter(i => i.status === "OUT OF STOCK").length,
-      icon: XCircle,      color: isDark ? "#D48A8A" : "#7A3A3A",  bg: isDark ? "#2A1818" : "#F5E0E0", filter: "out"     as const },
-    { label: "Stock Value",     value: `$${stats.totalStockValue.toLocaleString()}`,
-      icon: AlertTriangle,color: isDark ? "#8A96BC" : "#5A6898",  bg: isDark ? "#1A2038" : "#EEF0F8", filter: "all"     as const },
+    { label: "Total Ordered",     value: stats.totalOrdered.toLocaleString(),  icon: Package,      color: NEON.blue,   bg: "rgba(0,212,255,0.1)" },
+    { label: "Total Received",    value: stats.totalReceived.toLocaleString(), icon: CheckCircle,  color: NEON.green,  bg: "rgba(57,255,20,0.1)" },
+    { label: "Total Sold",        value: stats.totalSold.toLocaleString(),     icon: TrendingDown, color: NEON.purple, bg: "rgba(191,95,255,0.1)" },
+    { label: "Total In Stock",    value: stats.totalInStock.toLocaleString(),  icon: XCircle,      color: NEON.yellow, bg: "rgba(255,230,0,0.1)" },
+    { label: "Total Seeded",      value: stats.totalSeeded.toLocaleString(),   icon: AlertTriangle,color: NEON.orange, bg: "rgba(255,107,26,0.1)" },
+    { label: "Total Faulty",      value: stats.totalFaulty.toLocaleString(),   icon: XCircle,      color: NEON.pink,   bg: "rgba(255,45,120,0.1)" },
   ];
 
   return (
@@ -34,134 +32,185 @@ export default function Inventory() {
       {/* Header */}
       <div className="bg-card border-b border-border px-6 py-5">
         <h1 className="text-2xl font-bold text-foreground" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
-          Inventory Tracker
+          Inventory & Fulfillment Tracker
         </h1>
         <p className="text-sm text-muted-foreground mt-0.5" style={{ fontFamily: "'Inter', sans-serif" }}>
-          Real-time stock levels · Reorder alerts · {inventory.length} SKUs
+          Orders 2120 & 2121 · {inventory.length} lines · Real-time stock levels
         </p>
       </div>
 
       <div className="px-6 py-5 space-y-5">
-        {/* Summary cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {summaryCards.map(({ label, value, icon: Icon, color, bg, filter: f }) => (
-            <button key={label} onClick={() => setFilter(f === filter ? "all" : f)}
-              className={`kpi-card text-left transition-all ${filter === f ? "ring-2 ring-[var(--frsh-primary)]" : ""}`}>
-              <div className="flex items-start justify-between">
-                <div>
-                  <div className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1"
-                    style={{ fontFamily: "'Inter', sans-serif" }}>{label}</div>
-                  <div className="text-2xl font-bold" style={{ fontFamily: "'Space Grotesk', sans-serif", color }}>
-                    {typeof value === "number" ? value.toLocaleString() : value}
-                  </div>
-                </div>
-                <div className="w-10 h-10 rounded-sm flex items-center justify-center" style={{ background: bg }}>
-                  <Icon size={18} style={{ color }} />
-                </div>
+        {/* KPI Cards */}
+        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+          {summaryCards.map(({ label, value, icon: Icon, color, bg }) => (
+            <div key={label} className="kpi-card">
+              <div className="w-8 h-8 rounded-lg flex items-center justify-center mb-2" style={{ background: bg }}>
+                <Icon size={16} style={{ color }} />
               </div>
-            </button>
+              <div className="text-xl font-bold" style={{ color, fontFamily: "'IBM Plex Mono', monospace" }}>{value}</div>
+              <div className="text-xs text-muted-foreground mt-0.5" style={{ fontFamily: "'Inter', sans-serif" }}>{label}</div>
+            </div>
           ))}
         </div>
 
-        {/* Progress bars */}
-        <div className="bg-card rounded-lg border border-border p-5 shadow-sm">
-          <h3 className="font-bold text-foreground mb-4" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
-            Stock Levels by SKU
-          </h3>
-          <div className="space-y-3">
-            {inventory.map(item => {
-              const pct = item.qty_ordered > 0 ? (item.qty_in_stock / item.qty_ordered) * 100 : 0;
-              const isLow = item.qty_in_stock <= item.reorder_point;
-              const isOut = item.qty_in_stock === 0;
-              const barColor = isOut
-                ? (isDark ? "#D48A8A" : "#9A5A5A")
-                : isLow
-                  ? (isDark ? "#C9B5A8" : "#A89888")
-                  : (isDark ? "#A8B4D4" : "#6A7AAA");
-              return (
-                <div key={item.sku}>
-                  <div className="flex items-center justify-between mb-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-medium" style={{ color: "var(--frsh-primary)", fontFamily: "'IBM Plex Mono', monospace" }}>
-                        {item.sku}
-                      </span>
-                      <span className="text-xs text-muted-foreground" style={{ fontFamily: "'Inter', sans-serif" }}>
-                        {item.color}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className="text-xs text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>
-                        {item.qty_in_stock} / {item.qty_ordered}
-                      </span>
-                      <StatusBadge status={item.status || "—"} size="sm" />
-                    </div>
-                  </div>
-                  <div className="h-2 rounded-full bg-muted overflow-hidden">
-                    <div className="h-full rounded-full transition-all duration-700"
-                      style={{ width: `${pct}%`, background: barColor }} />
-                  </div>
-                </div>
-              );
-            })}
+        {/* Filters */}
+        <div className="flex gap-3 flex-wrap items-center">
+          <div className="flex rounded-md border border-border overflow-hidden">
+            {(["all", "2121", "2120"] as const).map(o => (
+              <button key={o} onClick={() => setOrderFilter(o)}
+                className="px-3 py-2 text-xs font-medium transition-colors"
+                style={{
+                  background: orderFilter === o ? NEON.blue : "transparent",
+                  color: orderFilter === o ? "#000" : "var(--muted-foreground)",
+                  fontFamily: "'IBM Plex Mono', monospace",
+                }}>
+                {o === "all" ? "All Orders" : `Order ${o}`}
+              </button>
+            ))}
+          </div>
+          <div className="flex rounded-md border border-border overflow-hidden">
+            {(["all", "received", "pending", "sold"] as const).map(f => (
+              <button key={f} onClick={() => setFilter(f)}
+                className="px-3 py-2 text-xs font-medium capitalize transition-colors"
+                style={{
+                  background: filter === f ? NEON.purple : "transparent",
+                  color: filter === f ? "#fff" : "var(--muted-foreground)",
+                  fontFamily: "'Inter', sans-serif",
+                }}>
+                {f}
+              </button>
+            ))}
           </div>
         </div>
 
         {/* Table */}
-        <div className="bg-card rounded-lg border border-border shadow-sm overflow-hidden animate-fade-up">
-          <div className="px-5 py-3 border-b border-border flex items-center justify-between">
-            <span className="font-semibold text-foreground" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
-              Detailed Inventory
-            </span>
-            <span className="text-xs text-muted-foreground" style={{ fontFamily: "'Inter', sans-serif" }}>
-              {filtered.length} SKUs shown
-            </span>
-          </div>
+        <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden animate-fade-up">
           <div className="overflow-x-auto">
             <table className="w-full data-table">
               <thead>
                 <tr>
-                  <th className="text-left">SKU</th>
+                  <th className="text-left">Order</th>
+                  <th className="text-left">REF</th>
                   <th className="text-left">Product</th>
                   <th className="text-left">Color</th>
                   <th className="text-right">Ordered</th>
                   <th className="text-right">Received</th>
-                  <th className="text-right">Sold</th>
-                  <th className="text-right">Reserved</th>
+                  <th className="text-right">PR Store</th>
+                  <th className="text-right">Web</th>
+                  <th className="text-right">Madrid</th>
+                  <th className="text-right">Total Sold</th>
+                  <th className="text-right">Seeded</th>
+                  <th className="text-right">Faulty</th>
                   <th className="text-right">In Stock</th>
-                  <th className="text-right">Reorder Pt.</th>
-                  <th className="text-right">Reorder Qty</th>
-                  <th className="text-right">Stock Value</th>
                   <th className="text-left">Status</th>
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((item, i) => (
-                  <tr key={item.sku} className={i % 2 === 0 ? "" : "bg-muted/30"}>
-                    <td>
-                      <span className="font-medium" style={{ color: "var(--frsh-primary)", fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>
-                        {item.sku}
-                      </span>
-                    </td>
-                    <td className="font-medium text-foreground">{item.product.split(" — ")[0]}</td>
-                    <td className="text-muted-foreground">{item.color}</td>
-                    <td className="text-right text-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{item.qty_ordered}</td>
-                    <td className="text-right text-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{item.qty_received}</td>
-                    <td className="text-right font-medium" style={{ color: "var(--frsh-primary)", fontFamily: "'IBM Plex Mono', monospace" }}>{item.qty_sold}</td>
-                    <td className="text-right text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{item.qty_reserved}</td>
-                    <td className="text-right font-bold" style={{ color: "var(--frsh-secondary-deep)", fontFamily: "'IBM Plex Mono', monospace" }}>
-                      {item.qty_in_stock}
-                    </td>
-                    <td className="text-right text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{item.reorder_point}</td>
-                    <td className="text-right text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{item.reorder_qty}</td>
-                    <td className="text-right font-medium text-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>
-                      ${(item.stock_value || 0).toLocaleString()}
-                    </td>
-                    <td><StatusBadge status={item.status || "—"} /></td>
-                  </tr>
-                ))}
+                {filtered.map((r, i) => {
+                  const fillRate = r.ordered > 0 ? Math.round((r.received / r.ordered) * 100) : 0;
+                  return (
+                    <tr key={`${r.order}-${r.ref}-${r.color}`} className={i % 2 === 0 ? "" : "bg-muted/10"}>
+                      <td>
+                        <span className="text-xs font-bold" style={{ color: NEON.blue, fontFamily: "'IBM Plex Mono', monospace" }}>
+                          #{r.order}
+                        </span>
+                      </td>
+                      <td>
+                        <span className="font-bold" style={{ color: NEON.purple, fontFamily: "'IBM Plex Mono', monospace" }}>
+                          REF {r.ref}
+                        </span>
+                      </td>
+                      <td className="font-medium text-foreground">{r.product}</td>
+                      <td className="text-muted-foreground">{r.color}</td>
+                      <td className="text-right" style={{ color: NEON.blue, fontFamily: "'IBM Plex Mono', monospace" }}>{r.ordered}</td>
+                      <td className="text-right">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <div className="w-12 h-1 rounded-full bg-muted overflow-hidden">
+                            <div className="h-full rounded-full" style={{ width: `${fillRate}%`, background: NEON.green }} />
+                          </div>
+                          <span style={{ color: NEON.green, fontFamily: "'IBM Plex Mono', monospace" }}>{r.received}</span>
+                        </div>
+                      </td>
+                      <td className="text-right text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{r.pr_store}</td>
+                      <td className="text-right text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{r.web}</td>
+                      <td className="text-right text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{r.madrid}</td>
+                      <td className="text-right font-bold" style={{ color: NEON.purple, fontFamily: "'IBM Plex Mono', monospace" }}>{r.total_sold}</td>
+                      <td className="text-right" style={{ color: NEON.orange, fontFamily: "'IBM Plex Mono', monospace" }}>{r.seeded}</td>
+                      <td className="text-right" style={{ color: NEON.pink, fontFamily: "'IBM Plex Mono', monospace" }}>{r.faulty}</td>
+                      <td className="text-right font-bold" style={{ color: NEON.yellow, fontFamily: "'IBM Plex Mono', monospace" }}>{r.in_stock}</td>
+                      <td><StatusBadge status={r.status} /></td>
+                    </tr>
+                  );
+                })}
               </tbody>
+              <tfoot>
+                <tr style={{ background: "rgba(0,212,255,0.07)" }}>
+                  <td colSpan={4} className="font-bold text-foreground" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
+                    Subtotal ({filtered.length} lines)
+                  </td>
+                  <td className="text-right font-bold" style={{ color: NEON.blue, fontFamily: "'IBM Plex Mono', monospace" }}>
+                    {filtered.reduce((s, r) => s + r.ordered, 0)}
+                  </td>
+                  <td className="text-right font-bold" style={{ color: NEON.green, fontFamily: "'IBM Plex Mono', monospace" }}>
+                    {filtered.reduce((s, r) => s + r.received, 0)}
+                  </td>
+                  <td className="text-right font-bold" style={{ color: NEON.blue, fontFamily: "'IBM Plex Mono', monospace" }}>
+                    {filtered.reduce((s, r) => s + r.pr_store, 0)}
+                  </td>
+                  <td className="text-right font-bold" style={{ color: NEON.blue, fontFamily: "'IBM Plex Mono', monospace" }}>
+                    {filtered.reduce((s, r) => s + r.web, 0)}
+                  </td>
+                  <td className="text-right font-bold" style={{ color: NEON.blue, fontFamily: "'IBM Plex Mono', monospace" }}>
+                    {filtered.reduce((s, r) => s + r.madrid, 0)}
+                  </td>
+                  <td className="text-right font-bold" style={{ color: NEON.purple, fontFamily: "'IBM Plex Mono', monospace" }}>
+                    {filtered.reduce((s, r) => s + r.total_sold, 0)}
+                  </td>
+                  <td className="text-right font-bold" style={{ color: NEON.orange, fontFamily: "'IBM Plex Mono', monospace" }}>
+                    {filtered.reduce((s, r) => s + r.seeded, 0)}
+                  </td>
+                  <td className="text-right font-bold" style={{ color: NEON.pink, fontFamily: "'IBM Plex Mono', monospace" }}>
+                    {filtered.reduce((s, r) => s + r.faulty, 0)}
+                  </td>
+                  <td className="text-right font-bold" style={{ color: NEON.yellow, fontFamily: "'IBM Plex Mono', monospace" }}>
+                    {filtered.reduce((s, r) => s + r.in_stock, 0)}
+                  </td>
+                  <td />
+                </tr>
+              </tfoot>
             </table>
           </div>
+        </div>
+
+        {/* Channel breakdown */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {[
+            { name: "PR Store",     key: "pr_store" as const, color: NEON.blue },
+            { name: "Web Store",    key: "web" as const,      color: NEON.green },
+            { name: "Madrid Store", key: "madrid" as const,   color: NEON.purple },
+          ].map(ch => {
+            const total = inventory.reduce((s, r) => s + r[ch.key], 0);
+            const revenue = inventory.reduce((s, r) => s + r[ch.key] * r.retail, 0);
+            const pct = stats.totalSold > 0 ? Math.round((total / Math.max(stats.totalSold, 1)) * 100) : 0;
+            return (
+              <div key={ch.name} className="bg-card rounded-xl border border-border p-5 animate-fade-up">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="text-sm font-semibold text-foreground" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>{ch.name}</div>
+                  <div className="text-xs text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{pct}% of sales</div>
+                </div>
+                <div className="text-2xl font-bold mb-1" style={{ color: ch.color, fontFamily: "'IBM Plex Mono', monospace" }}>
+                  {total} units
+                </div>
+                <div className="text-xs text-muted-foreground mb-3" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>
+                  ${revenue.toLocaleString()} revenue
+                </div>
+                <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+                  <div className="h-full rounded-full transition-all duration-700"
+                    style={{ width: `${pct}%`, background: ch.color, boxShadow: `0 0 8px ${ch.color}` }} />
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

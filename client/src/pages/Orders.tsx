@@ -1,36 +1,42 @@
-// Purchase Orders page — FRSH Tienda Madrid design
-// Warm stone light / Cave charcoal dark — CSS variable based
+// Purchase Orders — Midnight Neon Theme
 import { useState } from "react";
-import { orders, stats } from "@/lib/data";
+import { inventory, stats, NEON } from "@/lib/data";
 import StatusBadge from "@/components/StatusBadge";
 import { Package, Clock, CheckCircle, Truck } from "lucide-react";
-import { useTheme } from "@/contexts/ThemeContext";
 
-const SUPPLIERS = ["All", ...Array.from(new Set(orders.map(o => o.supplier)))];
-const STATUSES = ["All", "✓ Delivered", "↻ In Transit", "⚙ Production"];
+const ALL_ORDERS = ["All", "2121", "2120"];
+const ALL_STATUSES = ["All", "Awaiting Shipment", "In Production", "Ordered", "Pending", "Delivered"];
 
 export default function Orders() {
-  const [supplier, setSupplier] = useState("All");
-  const [status, setStatus] = useState("All");
-  const [sortBy, setSortBy] = useState<"date" | "total" | "eta">("date");
-  const { theme } = useTheme();
-  const isDark = theme === "dark";
+  const [orderFilter, setOrderFilter] = useState("All");
+  const [statusFilter, setStatusFilter] = useState("All");
+  const [sortBy, setSortBy] = useState<"ref" | "cost" | "ordered">("ref");
 
-  const filtered = orders
-    .filter(o => (supplier === "All" || o.supplier === supplier) && (status === "All" || o.status === status))
+  const filtered = inventory
+    .filter(r =>
+      (orderFilter === "All" || String(r.order) === orderFilter) &&
+      (statusFilter === "All" || r.status === statusFilter)
+    )
     .sort((a, b) => {
-      if (sortBy === "total") return b.order_total - a.order_total;
-      if (sortBy === "eta") return a.eta.localeCompare(b.eta);
-      return a.order_date.localeCompare(b.order_date);
+      if (sortBy === "cost") return b.unit_cost - a.unit_cost;
+      if (sortBy === "ordered") return b.ordered - a.ordered;
+      return String(a.ref).localeCompare(String(b.ref));
     });
 
-  const totalValue = filtered.reduce((s, o) => s + o.order_total, 0);
+  const totalOrdered = filtered.reduce((s, r) => s + r.ordered, 0);
+  const totalCost = filtered.reduce((s, r) => s + r.unit_cost * r.ordered, 0);
+  const totalRetailPotential = filtered.reduce((s, r) => s + r.retail * r.ordered, 0);
+
+  const statusCounts = inventory.reduce((acc, r) => {
+    acc[r.status] = (acc[r.status] || 0) + 1;
+    return acc;
+  }, {} as Record<string, number>);
 
   const kpis = [
-    { label: "Total POs",      value: orders.length,           icon: Package,      color: isDark ? "#A08B6A" : "#8B7355", bg: isDark ? "#1E1A14" : "#F0EAE0" },
-    { label: "Delivered",      value: stats.deliveredPOs,      icon: CheckCircle,  color: isDark ? "#6DBF6D" : "#065F46", bg: isDark ? "#1A3A1A" : "#D1FAE5" },
-    { label: "In Transit",     value: stats.inTransitPOs,      icon: Truck,        color: isDark ? "#6D9ABF" : "#1E40AF", bg: isDark ? "#1A2A3A" : "#DBEAFE" },
-    { label: "In Production",  value: stats.inProductionPOs,   icon: Clock,        color: isDark ? "#BF9A4D" : "#92400E", bg: isDark ? "#2E2010" : "#FEF3C7" },
+    { label: "Total Lines",         value: inventory.length,                          icon: Package,     color: NEON.blue,   bg: "rgba(0,212,255,0.1)" },
+    { label: "Awaiting Shipment",   value: statusCounts["Awaiting Shipment"] || 0,    icon: Clock,       color: NEON.yellow, bg: "rgba(255,230,0,0.1)" },
+    { label: "In Production",       value: statusCounts["In Production"] || 0,        icon: Truck,       color: NEON.purple, bg: "rgba(191,95,255,0.1)" },
+    { label: "Total Units Ordered", value: stats.totalOrdered.toLocaleString(),       icon: CheckCircle, color: NEON.green,  bg: "rgba(57,255,20,0.1)" },
   ];
 
   return (
@@ -41,7 +47,7 @@ export default function Orders() {
           Purchase Orders
         </h1>
         <p className="text-sm text-muted-foreground mt-0.5" style={{ fontFamily: "'Inter', sans-serif" }}>
-          Order 2121 · {orders.length} POs · ${stats.totalOrderValue.toLocaleString()} total value
+          Orders 2120 & 2121 · {inventory.length} lines · {stats.totalOrdered.toLocaleString()} units ordered
         </p>
       </div>
 
@@ -49,14 +55,14 @@ export default function Orders() {
         {/* KPI strip */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {kpis.map(({ label, value, icon: Icon, color, bg }) => (
-            <div key={label} className="kpi-card animate-fade-up">
+            <div key={label} className="kpi-card">
               <div className="flex items-start justify-between">
                 <div>
-                  <div className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1"
-                    style={{ fontFamily: "'Inter', sans-serif" }}>{label}</div>
-                  <div className="text-2xl font-bold" style={{ fontFamily: "'Space Grotesk', sans-serif", color }}>{value}</div>
+                  <div className="text-xs font-medium uppercase tracking-wide mb-1"
+                    style={{ color: "var(--muted-foreground)", fontFamily: "'Inter', sans-serif" }}>{label}</div>
+                  <div className="text-2xl font-bold" style={{ color, fontFamily: "'Space Grotesk', sans-serif" }}>{value}</div>
                 </div>
-                <div className="w-10 h-10 rounded-sm flex items-center justify-center" style={{ background: bg }}>
+                <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: bg }}>
                   <Icon size={18} style={{ color }} />
                 </div>
               </div>
@@ -66,23 +72,31 @@ export default function Orders() {
 
         {/* Filters */}
         <div className="flex gap-3 flex-wrap items-center">
-          <select value={supplier} onChange={e => setSupplier(e.target.value)}
-            className="px-3 py-2 text-sm rounded-sm border border-border bg-background text-foreground focus:outline-none focus:border-[var(--frsh-primary)]"
+          <div className="flex rounded-md border border-border overflow-hidden">
+            {ALL_ORDERS.map(o => (
+              <button key={o} onClick={() => setOrderFilter(o)}
+                className="px-3 py-2 text-xs font-medium transition-colors"
+                style={{
+                  background: orderFilter === o ? NEON.blue : "transparent",
+                  color: orderFilter === o ? "#000" : "var(--muted-foreground)",
+                  fontFamily: "'IBM Plex Mono', monospace",
+                }}>
+                {o === "All" ? "All Orders" : `Order ${o}`}
+              </button>
+            ))}
+          </div>
+          <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
+            className="px-3 py-2 text-sm rounded-md border border-border bg-background text-foreground focus:outline-none"
             style={{ fontFamily: "'Inter', sans-serif" }}>
-            {SUPPLIERS.map(s => <option key={s}>{s}</option>)}
+            {ALL_STATUSES.map(s => <option key={s}>{s}</option>)}
           </select>
-          <select value={status} onChange={e => setStatus(e.target.value)}
-            className="px-3 py-2 text-sm rounded-sm border border-border bg-background text-foreground focus:outline-none focus:border-[var(--frsh-primary)]"
-            style={{ fontFamily: "'Inter', sans-serif" }}>
-            {STATUSES.map(s => <option key={s}>{s}</option>)}
-          </select>
-          <div className="flex rounded-sm border border-border overflow-hidden ml-auto">
-            {(["date", "total", "eta"] as const).map(s => (
+          <div className="flex rounded-md border border-border overflow-hidden ml-auto">
+            {(["ref", "cost", "ordered"] as const).map(s => (
               <button key={s} onClick={() => setSortBy(s)}
                 className="px-3 py-2 text-xs font-medium capitalize transition-colors"
                 style={{
-                  background: sortBy === s ? "var(--frsh-primary)" : "transparent",
-                  color: sortBy === s ? "white" : "var(--muted-foreground)",
+                  background: sortBy === s ? NEON.purple : "transparent",
+                  color: sortBy === s ? "#fff" : "var(--muted-foreground)",
                   fontFamily: "'Inter', sans-serif",
                 }}>
                 Sort: {s}
@@ -92,115 +106,119 @@ export default function Orders() {
         </div>
 
         {/* Table */}
-        <div className="bg-card rounded-lg border border-border shadow-sm overflow-hidden animate-fade-up">
+        <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden animate-fade-up">
           <div className="overflow-x-auto">
             <table className="w-full data-table">
               <thead>
                 <tr>
-                  <th className="text-left">PO #</th>
-                  <th className="text-left">Order Date</th>
-                  <th className="text-left">Supplier</th>
-                  <th className="text-left">SKU</th>
+                  <th className="text-left">Order</th>
+                  <th className="text-left">REF</th>
                   <th className="text-left">Product</th>
-                  <th className="text-right">Qty</th>
-                  <th className="text-right">Unit Cost</th>
-                  <th className="text-right">Total</th>
-                  <th className="text-left">ETA</th>
-                  <th className="text-left">Received</th>
-                  <th className="text-right">Days</th>
+                  <th className="text-left">Color</th>
+                  <th className="text-right">Ordered</th>
+                  <th className="text-right">Unit Cost €</th>
+                  <th className="text-right">Retail $</th>
+                  <th className="text-right">Total Cost €</th>
+                  <th className="text-right">Retail Potential $</th>
                   <th className="text-left">Status</th>
-                  <th className="text-left">Priority</th>
+                  <th className="text-left">Ship Date</th>
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((o, i) => (
-                  <tr key={o.po_number} className={i % 2 === 0 ? "" : "bg-muted/20"}>
+                {filtered.map((r, i) => (
+                  <tr key={`${r.order}-${r.ref}-${r.color}`} className={i % 2 === 0 ? "" : "bg-muted/10"}>
                     <td>
-                      <span className="font-bold" style={{ color: "var(--frsh-primary)", fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>
-                        {o.po_number}
+                      <span className="text-xs font-bold" style={{ color: NEON.blue, fontFamily: "'IBM Plex Mono', monospace" }}>
+                        #{r.order}
                       </span>
                     </td>
-                    <td className="text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>{o.order_date}</td>
-                    <td className="font-medium text-foreground">{o.supplier}</td>
                     <td>
-                      <span style={{ color: "var(--frsh-secondary-deep)", fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>{o.sku}</span>
+                      <span className="font-bold" style={{ color: NEON.purple, fontFamily: "'IBM Plex Mono', monospace" }}>
+                        REF {r.ref}
+                      </span>
                     </td>
-                    <td className="text-foreground">{o.product}</td>
-                    <td className="text-right font-bold text-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{o.qty}</td>
-                    <td className="text-right text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>${o.unit_cost}</td>
-                    <td className="text-right font-bold" style={{ color: "var(--frsh-primary)", fontFamily: "'IBM Plex Mono', monospace" }}>
-                      ${o.order_total.toLocaleString()}
-                    </td>
-                    <td className="text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>{o.eta}</td>
-                    <td className="text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>
-                      {o.received_date || "—"}
+                    <td className="font-medium text-foreground">{r.product}</td>
+                    <td className="text-muted-foreground">{r.color}</td>
+                    <td className="text-right font-bold" style={{ color: NEON.green, fontFamily: "'IBM Plex Mono', monospace" }}>
+                      {r.ordered}
                     </td>
                     <td className="text-right text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>
-                      {o.days_to_ship ?? "—"}
+                      €{r.unit_cost.toFixed(2)}
                     </td>
-                    <td><StatusBadge status={o.status} /></td>
-                    <td>
-                      <span
-                        className="text-xs font-medium px-2 py-0.5 rounded-sm"
-                        style={{
-                          background: o.priority === "High" ? (isDark ? "#2E1A18" : "#FEE2E2") : "var(--muted)",
-                          color: o.priority === "High" ? (isDark ? "#E04535" : "#991B1B") : "var(--muted-foreground)",
-                          fontFamily: "'Inter', sans-serif",
-                        }}>
-                        {o.priority}
-                      </span>
+                    <td className="text-right text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>
+                      ${r.retail}
+                    </td>
+                    <td className="text-right font-medium" style={{ color: NEON.yellow, fontFamily: "'IBM Plex Mono', monospace" }}>
+                      €{(r.unit_cost * r.ordered).toLocaleString()}
+                    </td>
+                    <td className="text-right font-medium" style={{ color: NEON.blue, fontFamily: "'IBM Plex Mono', monospace" }}>
+                      ${(r.retail * r.ordered).toLocaleString()}
+                    </td>
+                    <td><StatusBadge status={r.status} /></td>
+                    <td className="text-muted-foreground text-xs" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>
+                      {r.ship_date || "—"}
                     </td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
-                <tr style={{ background: isDark ? "rgba(138,150,188,0.12)" : "rgba(138,150,188,0.07)" }}>
-                  <td colSpan={7} className="px-4 py-3 font-bold text-foreground" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
-                    Subtotal ({filtered.length} POs)
+                <tr style={{ background: "rgba(0,212,255,0.07)" }}>
+                  <td colSpan={4} className="font-bold text-foreground" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
+                    Subtotal ({filtered.length} lines)
                   </td>
-                  <td className="px-4 py-3 text-right font-bold" style={{ color: "var(--frsh-primary)", fontFamily: "'IBM Plex Mono', monospace" }}>
-                    ${totalValue.toLocaleString()}
+                  <td className="text-right font-bold" style={{ color: NEON.green, fontFamily: "'IBM Plex Mono', monospace" }}>
+                    {totalOrdered.toLocaleString()}
                   </td>
-                  <td colSpan={5} />
+                  <td colSpan={2} />
+                  <td className="text-right font-bold" style={{ color: NEON.yellow, fontFamily: "'IBM Plex Mono', monospace" }}>
+                    €{totalCost.toLocaleString()}
+                  </td>
+                  <td className="text-right font-bold" style={{ color: NEON.blue, fontFamily: "'IBM Plex Mono', monospace" }}>
+                    ${totalRetailPotential.toLocaleString()}
+                  </td>
+                  <td colSpan={2} />
                 </tr>
               </tfoot>
             </table>
           </div>
         </div>
 
-        {/* Supplier breakdown */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {Array.from(new Set(orders.map(o => o.supplier))).map(sup => {
-            const supOrders = orders.filter(o => o.supplier === sup);
-            const supTotal = supOrders.reduce((s, o) => s + o.order_total, 0);
-            const delivered = supOrders.filter(o => o.status.includes("Delivered")).length;
-            const pct = (supTotal / stats.totalOrderValue) * 100;
+        {/* Order breakdown cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {["2121", "2120"].map(orderNum => {
+            const rows = inventory.filter(r => String(r.order) === orderNum);
+            const units = rows.reduce((s, r) => s + r.ordered, 0);
+            const cost = rows.reduce((s, r) => s + r.unit_cost * r.ordered, 0);
+            const retail = rows.reduce((s, r) => s + r.retail * r.ordered, 0);
+            const pct = Math.round((units / stats.totalOrdered) * 100);
+            const color = orderNum === "2121" ? NEON.blue : NEON.purple;
             return (
-              <div key={sup} className="bg-card rounded-lg border border-border p-4 shadow-sm">
-                <div className="flex items-start justify-between mb-3">
+              <div key={orderNum} className="bg-card rounded-xl border border-border p-5 animate-fade-up">
+                <div className="flex items-center justify-between mb-3">
                   <div>
-                    <div className="font-bold text-foreground" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>{sup}</div>
-                    <div className="text-xs text-muted-foreground" style={{ fontFamily: "'Inter', sans-serif" }}>
-                      {supOrders.length} POs · {delivered} delivered
+                    <div className="text-xs text-muted-foreground uppercase tracking-wide" style={{ fontFamily: "'Inter', sans-serif" }}>
+                      Order
+                    </div>
+                    <div className="text-xl font-bold" style={{ color, fontFamily: "'Space Grotesk', sans-serif" }}>
+                      #{orderNum}
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="font-bold" style={{ color: "var(--frsh-primary)", fontFamily: "'IBM Plex Mono', monospace" }}>
-                      ${supTotal.toLocaleString()}
+                    <div className="text-2xl font-bold" style={{ color, fontFamily: "'IBM Plex Mono', monospace" }}>
+                      {units.toLocaleString()}
                     </div>
                     <div className="text-xs text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>
-                      {Math.round(pct)}% of total
+                      units · {pct}% of total
                     </div>
                   </div>
                 </div>
-                <div className="h-2 rounded-full bg-muted overflow-hidden">
+                <div className="h-1.5 rounded-full bg-muted overflow-hidden mb-3">
                   <div className="h-full rounded-full transition-all duration-700"
-                    style={{ width: `${pct}%`, background: "var(--frsh-primary)" }} />
+                    style={{ width: `${pct}%`, background: color, boxShadow: `0 0 8px ${color}` }} />
                 </div>
-                <div className="flex gap-2 mt-3 flex-wrap">
-                  {supOrders.map(o => (
-                    <StatusBadge key={o.po_number} status={o.status} size="sm" />
-                  ))}
+                <div className="flex justify-between text-xs" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>
+                  <span style={{ color: NEON.yellow }}>€{cost.toLocaleString()} COGS</span>
+                  <span style={{ color: NEON.green }}>${retail.toLocaleString()} retail potential</span>
                 </div>
               </div>
             );
