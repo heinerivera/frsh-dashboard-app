@@ -1,4 +1,4 @@
-// Product Catalog page — FRSH Tienda Madrid design
+// Product Catalog page — FRSH Logo Palette (Periwinkle + Blush Beige)
 import { useState } from "react";
 import { Search } from "lucide-react";
 import { products, categoryColors } from "@/lib/data";
@@ -41,8 +41,8 @@ export default function Catalog() {
               <button key={cat} onClick={() => setCategory(cat === category ? "All" : cat)}
                 className="px-3 py-1.5 rounded-sm text-xs font-medium border transition-all"
                 style={{
-                  border: category === cat ? "1px solid var(--frsh-red)" : "1px solid var(--border)",
-                  background: category === cat ? "var(--frsh-red)" : "transparent",
+                  border: category === cat ? "1px solid var(--frsh-primary)" : "1px solid var(--border)",
+                  background: category === cat ? "var(--frsh-primary)" : "transparent",
                   color: category === cat ? "white" : "var(--muted-foreground)",
                   fontFamily: "'Inter', sans-serif",
                 }}>
@@ -60,17 +60,17 @@ export default function Catalog() {
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder="Search SKU, name, color…"
-              className="w-full pl-9 pr-4 py-2 text-sm rounded-sm border border-border bg-background text-foreground focus:outline-none focus:border-[var(--frsh-red)] focus:ring-1 focus:ring-[var(--frsh-red)]/20"
+              className="w-full pl-9 pr-4 py-2 text-sm rounded-sm border border-border bg-background text-foreground focus:outline-none focus:border-[var(--frsh-primary)] focus:ring-1 focus:ring-[var(--frsh-primary)]/20"
               style={{ fontFamily: "'Inter', sans-serif" }}
             />
           </div>
           <select value={season} onChange={e => setSeason(e.target.value)}
-            className="px-3 py-2 text-sm rounded-sm border border-border bg-background text-foreground focus:outline-none focus:border-[var(--frsh-red)]"
+            className="px-3 py-2 text-sm rounded-sm border border-border bg-background text-foreground focus:outline-none focus:border-[var(--frsh-primary)]"
             style={{ fontFamily: "'Inter', sans-serif" }}>
             {ALL_SEASONS.map(s => <option key={s}>{s}</option>)}
           </select>
           <select value={lifecycle} onChange={e => setLifecycle(e.target.value)}
-            className="px-3 py-2 text-sm rounded-sm border border-border bg-background text-foreground focus:outline-none focus:border-[var(--frsh-red)]"
+            className="px-3 py-2 text-sm rounded-sm border border-border bg-background text-foreground focus:outline-none focus:border-[var(--frsh-primary)]"
             style={{ fontFamily: "'Inter', sans-serif" }}>
             {ALL_LIFECYCLE.map(l => <option key={l}>{l}</option>)}
           </select>
@@ -100,11 +100,11 @@ export default function Catalog() {
               </thead>
               <tbody>
                 {filtered.map((p, i) => {
-                  const catColor = categoryColors[p.category] || "var(--frsh-red)";
+                  const catColor = categoryColors[p.category] || "var(--frsh-primary)";
                   return (
                     <tr key={p.sku} className={i % 2 === 0 ? "" : "bg-muted/30"}>
                       <td>
-                        <span className="font-medium" style={{ color: "var(--frsh-red)", fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>
+                        <span className="font-medium" style={{ color: "var(--frsh-primary)", fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>
                           {p.sku}
                         </span>
                       </td>
@@ -126,8 +126,8 @@ export default function Catalog() {
                       <td className="text-foreground">{p.color}</td>
                       <td className="text-muted-foreground text-xs">{p.material}</td>
                       <td className="text-right font-medium text-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>${p.unit_cost}</td>
-                      <td className="text-right font-medium" style={{ color: "var(--frsh-red)", fontFamily: "'IBM Plex Mono', monospace" }}>${p.retail_price}</td>
-                      <td className="text-right font-bold" style={{ color: "var(--frsh-bronze)", fontFamily: "'IBM Plex Mono', monospace" }}>
+                      <td className="text-right font-medium" style={{ color: "var(--frsh-primary)", fontFamily: "'IBM Plex Mono', monospace" }}>${p.retail_price}</td>
+                      <td className="text-right font-bold" style={{ color: "var(--frsh-secondary-deep)", fontFamily: "'IBM Plex Mono', monospace" }}>
                         {p.margin_pct.toFixed(1)}%
                       </td>
                       <td>
@@ -157,9 +157,9 @@ export default function Catalog() {
               Showing {filtered.length} of {products.length} SKUs
             </span>
             <div className="flex gap-4 text-xs text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>
-              <span>Avg Cost: <strong style={{ color: "var(--frsh-bronze)" }}>${(products.reduce((s, p) => s + p.unit_cost, 0) / products.length).toFixed(2)}</strong></span>
-              <span>Avg Retail: <strong style={{ color: "var(--frsh-red)" }}>${(products.reduce((s, p) => s + p.retail_price, 0) / products.length).toFixed(2)}</strong></span>
-              <span>Avg Margin: <strong style={{ color: "var(--frsh-bronze)" }}>{(products.reduce((s, p) => s + p.margin_pct, 0) / products.length).toFixed(1)}%</strong></span>
+              <span>Avg Cost: <strong style={{ color: "var(--frsh-secondary-deep)" }}>${(products.reduce((s, p) => s + p.unit_cost, 0) / products.length).toFixed(2)}</strong></span>
+              <span>Avg Retail: <strong style={{ color: "var(--frsh-primary)" }}>${(products.reduce((s, p) => s + p.retail_price, 0) / products.length).toFixed(2)}</strong></span>
+              <span>Avg Margin: <strong style={{ color: "var(--frsh-secondary-deep)" }}>{(products.reduce((s, p) => s + p.margin_pct, 0) / products.length).toFixed(1)}%</strong></span>
             </div>
           </div>
         </div>

@@ -1,6 +1,5 @@
 // FRSH CO — Order 2121 · 2026 Production Data
-// Design: Clean-Room Operations — Space Grotesk + Inter + IBM Plex Mono
-// Teal (#0E4D4D) primary, Coral (#E8533A) accent
+// Design: FRSH Logo Palette — Periwinkle Blue (#A8B4D4) + Blush Beige (#E8D5C8)
 
 export const meta = {
   title: "FRSH CO — ORDER 2121",
@@ -135,20 +134,20 @@ export const stats = {
 };
 
 export const categoryColors: Record<string, string> = {
-  "Tops": "#0E4D4D",
-  "Outerwear": "#7C3D2E",
-  "Knitwear": "#4A6741",
+  "Tops": "#8A96BC",
+  "Outerwear": "#A89888",
+  "Knitwear": "#7A9080",
 };
 
 export const statusColors: Record<string, { bg: string; text: string }> = {
-  "✓ Delivered": { bg: "#D1FAE5", text: "#065F46" },
-  "↻ In Transit": { bg: "#DBEAFE", text: "#1E40AF" },
-  "⚙ Production": { bg: "#FEF3C7", text: "#92400E" },
-  "✓ OK": { bg: "#D1FAE5", text: "#065F46" },
-  "⚠ REORDER": { bg: "#FEF3C7", text: "#92400E" },
-  "OUT OF STOCK": { bg: "#FEE2E2", text: "#991B1B" },
-  "In Production": { bg: "#FEF3C7", text: "#92400E" },
-  "Ordered": { bg: "#DBEAFE", text: "#1E40AF" },
-  "Delivered": { bg: "#D1FAE5", text: "#065F46" },
-  "Pending": { bg: "#F3F4F6", text: "#374151" },
+  "✓ Delivered": { bg: "#DDE5F5", text: "#3A4A7A" },
+  "↻ In Transit": { bg: "#EEF0F8", text: "#5A6898" },
+  "⚙ Production": { bg: "#F5EDE8", text: "#7A5A48" },
+  "✓ OK": { bg: "#DDE5F5", text: "#3A4A7A" },
+  "⚠ REORDER": { bg: "#F5EDE8", text: "#7A5A48" },
+  "OUT OF STOCK": { bg: "#F5E0E0", text: "#7A3A3A" },
+  "In Production": { bg: "#F5EDE8", text: "#7A5A48" },
+  "Ordered": { bg: "#EEF0F8", text: "#5A6898" },
+  "Delivered": { bg: "#DDE5F5", text: "#3A4A7A" },
+  "Pending": { bg: "#F0EBE8", text: "#9A9098" },
 };

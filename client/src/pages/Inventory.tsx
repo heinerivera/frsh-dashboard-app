@@ -1,5 +1,5 @@
 // Inventory Tracker page — FRSH Tienda Madrid design
-// Warm stone light / Cave charcoal dark — CSS variable based
+// FRSH Logo Palette — Periwinkle Blue + Blush Beige
 import { useState } from "react";
 import { AlertTriangle, CheckCircle, XCircle, TrendingDown } from "lucide-react";
 import { inventory, stats } from "@/lib/data";
@@ -20,13 +20,13 @@ export default function Inventory() {
 
   const summaryCards = [
     { label: "Total In Stock",  value: stats.totalInStock,
-      icon: CheckCircle,  color: isDark ? "#6DBF6D" : "#065F46",  bg: isDark ? "#1A3A1A" : "#D1FAE5", filter: "ok"     as const },
+      icon: CheckCircle,  color: isDark ? "#A8B4D4" : "#3A4A7A",  bg: isDark ? "#1E2A4A" : "#DDE5F5", filter: "ok"     as const },
     { label: "Needs Reorder",   value: inventory.filter(i => i.status === "⚠ REORDER").length,
-      icon: TrendingDown, color: isDark ? "#BF9A4D" : "#92400E",  bg: isDark ? "#2E2010" : "#FEF3C7", filter: "reorder" as const },
+      icon: TrendingDown, color: isDark ? "#C9B5A8" : "#7A5A48",  bg: isDark ? "#2A1E18" : "#F5EDE8", filter: "reorder" as const },
     { label: "Out of Stock",    value: inventory.filter(i => i.status === "OUT OF STOCK").length,
-      icon: XCircle,      color: isDark ? "#E04535" : "#991B1B",  bg: isDark ? "#2E1A18" : "#FEE2E2", filter: "out"     as const },
+      icon: XCircle,      color: isDark ? "#D48A8A" : "#7A3A3A",  bg: isDark ? "#2A1818" : "#F5E0E0", filter: "out"     as const },
     { label: "Stock Value",     value: `$${stats.totalStockValue.toLocaleString()}`,
-      icon: AlertTriangle,color: isDark ? "#A08B6A" : "#8B7355",  bg: isDark ? "#1E1A14" : "#F0EAE0", filter: "all"     as const },
+      icon: AlertTriangle,color: isDark ? "#8A96BC" : "#5A6898",  bg: isDark ? "#1A2038" : "#EEF0F8", filter: "all"     as const },
   ];
 
   return (
@@ -46,7 +46,7 @@ export default function Inventory() {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {summaryCards.map(({ label, value, icon: Icon, color, bg, filter: f }) => (
             <button key={label} onClick={() => setFilter(f === filter ? "all" : f)}
-              className={`kpi-card text-left transition-all ${filter === f ? "ring-2 ring-[var(--frsh-red)]" : ""}`}>
+              className={`kpi-card text-left transition-all ${filter === f ? "ring-2 ring-[var(--frsh-primary)]" : ""}`}>
               <div className="flex items-start justify-between">
                 <div>
                   <div className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1"
@@ -74,15 +74,15 @@ export default function Inventory() {
               const isLow = item.qty_in_stock <= item.reorder_point;
               const isOut = item.qty_in_stock === 0;
               const barColor = isOut
-                ? (isDark ? "#E04535" : "#C8392B")
+                ? (isDark ? "#D48A8A" : "#9A5A5A")
                 : isLow
-                  ? (isDark ? "#BF9A4D" : "#D97706")
-                  : (isDark ? "#6DBF6D" : "#059669");
+                  ? (isDark ? "#C9B5A8" : "#A89888")
+                  : (isDark ? "#A8B4D4" : "#6A7AAA");
               return (
                 <div key={item.sku}>
                   <div className="flex items-center justify-between mb-1">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-medium" style={{ color: "var(--frsh-red)", fontFamily: "'IBM Plex Mono', monospace" }}>
+                      <span className="text-xs font-medium" style={{ color: "var(--frsh-primary)", fontFamily: "'IBM Plex Mono', monospace" }}>
                         {item.sku}
                       </span>
                       <span className="text-xs text-muted-foreground" style={{ fontFamily: "'Inter', sans-serif" }}>
@@ -138,7 +138,7 @@ export default function Inventory() {
                 {filtered.map((item, i) => (
                   <tr key={item.sku} className={i % 2 === 0 ? "" : "bg-muted/30"}>
                     <td>
-                      <span className="font-medium" style={{ color: "var(--frsh-red)", fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>
+                      <span className="font-medium" style={{ color: "var(--frsh-primary)", fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>
                         {item.sku}
                       </span>
                     </td>
@@ -146,9 +146,9 @@ export default function Inventory() {
                     <td className="text-muted-foreground">{item.color}</td>
                     <td className="text-right text-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{item.qty_ordered}</td>
                     <td className="text-right text-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{item.qty_received}</td>
-                    <td className="text-right font-medium" style={{ color: "var(--frsh-red)", fontFamily: "'IBM Plex Mono', monospace" }}>{item.qty_sold}</td>
+                    <td className="text-right font-medium" style={{ color: "var(--frsh-primary)", fontFamily: "'IBM Plex Mono', monospace" }}>{item.qty_sold}</td>
                     <td className="text-right text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{item.qty_reserved}</td>
-                    <td className="text-right font-bold" style={{ color: "var(--frsh-bronze)", fontFamily: "'IBM Plex Mono', monospace" }}>
+                    <td className="text-right font-bold" style={{ color: "var(--frsh-secondary-deep)", fontFamily: "'IBM Plex Mono', monospace" }}>
                       {item.qty_in_stock}
                     </td>
                     <td className="text-right text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{item.reorder_point}</td>

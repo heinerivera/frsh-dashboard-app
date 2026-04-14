@@ -67,12 +67,12 @@ export default function Orders() {
         {/* Filters */}
         <div className="flex gap-3 flex-wrap items-center">
           <select value={supplier} onChange={e => setSupplier(e.target.value)}
-            className="px-3 py-2 text-sm rounded-sm border border-border bg-background text-foreground focus:outline-none focus:border-[var(--frsh-red)]"
+            className="px-3 py-2 text-sm rounded-sm border border-border bg-background text-foreground focus:outline-none focus:border-[var(--frsh-primary)]"
             style={{ fontFamily: "'Inter', sans-serif" }}>
             {SUPPLIERS.map(s => <option key={s}>{s}</option>)}
           </select>
           <select value={status} onChange={e => setStatus(e.target.value)}
-            className="px-3 py-2 text-sm rounded-sm border border-border bg-background text-foreground focus:outline-none focus:border-[var(--frsh-red)]"
+            className="px-3 py-2 text-sm rounded-sm border border-border bg-background text-foreground focus:outline-none focus:border-[var(--frsh-primary)]"
             style={{ fontFamily: "'Inter', sans-serif" }}>
             {STATUSES.map(s => <option key={s}>{s}</option>)}
           </select>
@@ -81,7 +81,7 @@ export default function Orders() {
               <button key={s} onClick={() => setSortBy(s)}
                 className="px-3 py-2 text-xs font-medium capitalize transition-colors"
                 style={{
-                  background: sortBy === s ? "var(--frsh-red)" : "transparent",
+                  background: sortBy === s ? "var(--frsh-primary)" : "transparent",
                   color: sortBy === s ? "white" : "var(--muted-foreground)",
                   fontFamily: "'Inter', sans-serif",
                 }}>
@@ -116,19 +116,19 @@ export default function Orders() {
                 {filtered.map((o, i) => (
                   <tr key={o.po_number} className={i % 2 === 0 ? "" : "bg-muted/20"}>
                     <td>
-                      <span className="font-bold" style={{ color: "var(--frsh-red)", fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>
+                      <span className="font-bold" style={{ color: "var(--frsh-primary)", fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>
                         {o.po_number}
                       </span>
                     </td>
                     <td className="text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>{o.order_date}</td>
                     <td className="font-medium text-foreground">{o.supplier}</td>
                     <td>
-                      <span style={{ color: "var(--frsh-bronze)", fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>{o.sku}</span>
+                      <span style={{ color: "var(--frsh-secondary-deep)", fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>{o.sku}</span>
                     </td>
                     <td className="text-foreground">{o.product}</td>
                     <td className="text-right font-bold text-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{o.qty}</td>
                     <td className="text-right text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>${o.unit_cost}</td>
-                    <td className="text-right font-bold" style={{ color: "var(--frsh-red)", fontFamily: "'IBM Plex Mono', monospace" }}>
+                    <td className="text-right font-bold" style={{ color: "var(--frsh-primary)", fontFamily: "'IBM Plex Mono', monospace" }}>
                       ${o.order_total.toLocaleString()}
                     </td>
                     <td className="text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>{o.eta}</td>
@@ -154,11 +154,11 @@ export default function Orders() {
                 ))}
               </tbody>
               <tfoot>
-                <tr style={{ background: isDark ? "rgba(200,57,43,0.12)" : "rgba(200,57,43,0.06)" }}>
+                <tr style={{ background: isDark ? "rgba(138,150,188,0.12)" : "rgba(138,150,188,0.07)" }}>
                   <td colSpan={7} className="px-4 py-3 font-bold text-foreground" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
                     Subtotal ({filtered.length} POs)
                   </td>
-                  <td className="px-4 py-3 text-right font-bold" style={{ color: "var(--frsh-red)", fontFamily: "'IBM Plex Mono', monospace" }}>
+                  <td className="px-4 py-3 text-right font-bold" style={{ color: "var(--frsh-primary)", fontFamily: "'IBM Plex Mono', monospace" }}>
                     ${totalValue.toLocaleString()}
                   </td>
                   <td colSpan={5} />
@@ -185,7 +185,7 @@ export default function Orders() {
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="font-bold" style={{ color: "var(--frsh-red)", fontFamily: "'IBM Plex Mono', monospace" }}>
+                    <div className="font-bold" style={{ color: "var(--frsh-primary)", fontFamily: "'IBM Plex Mono', monospace" }}>
                       ${supTotal.toLocaleString()}
                     </div>
                     <div className="text-xs text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>
@@ -195,7 +195,7 @@ export default function Orders() {
                 </div>
                 <div className="h-2 rounded-full bg-muted overflow-hidden">
                   <div className="h-full rounded-full transition-all duration-700"
-                    style={{ width: `${pct}%`, background: "var(--frsh-red)" }} />
+                    style={{ width: `${pct}%`, background: "var(--frsh-primary)" }} />
                 </div>
                 <div className="flex gap-2 mt-3 flex-wrap">
                   {supOrders.map(o => (
