@@ -1,3 +1,9 @@
+/* FRSH CO — Order 2121 Dashboard
+   Design: Clean-Room Operations
+   Primary: Deep Teal #0E4D4D | Accent: Coral #E8533A
+   Fonts: Space Grotesk (headings) + Inter (body) + IBM Plex Mono (data)
+*/
+
 @import "tailwindcss";
 @import "tw-animate-css";
 
@@ -43,74 +49,53 @@
 }
 
 :root {
-  --primary: var(--color-blue-700);
-  --primary-foreground: var(--color-blue-50);
-  --sidebar-primary: var(--color-blue-600);
-  --sidebar-primary-foreground: var(--color-blue-50);
-  --chart-1: var(--color-blue-300);
-  --chart-2: var(--color-blue-500);
-  --chart-3: var(--color-blue-600);
-  --chart-4: var(--color-blue-700);
-  --chart-5: var(--color-blue-800);
-  --radius: 0.65rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.235 0.015 65);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.235 0.015 65);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.235 0.015 65);
-  --secondary: oklch(0.98 0.001 286.375);
-  --secondary-foreground: oklch(0.4 0.015 65);
-  --muted: oklch(0.967 0.001 286.375);
-  --muted-foreground: oklch(0.552 0.016 285.938);
-  --accent: oklch(0.967 0.001 286.375);
-  --accent-foreground: oklch(0.141 0.005 285.823);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.92 0.004 286.32);
-  --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.623 0.214 259.815);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.235 0.015 65);
-  --sidebar-accent: oklch(0.967 0.001 286.375);
-  --sidebar-accent-foreground: oklch(0.141 0.005 285.823);
-  --sidebar-border: oklch(0.92 0.004 286.32);
-  --sidebar-ring: oklch(0.623 0.214 259.815);
-}
+  --radius: 0.5rem;
+  /* Brand colors */
+  --teal: #0E4D4D;
+  --teal-light: #1A6B6B;
+  --teal-muted: #E8F4F4;
+  --coral: #E8533A;
+  --coral-light: #F07A65;
+  --coral-muted: #FEF0ED;
+  --warm-white: #FAFAF8;
+  --warm-gray: #F4F3F0;
+  --charcoal: #1C1C1E;
+  --mid-gray: #6B7280;
+  --light-border: #E5E3DF;
 
-.dark {
-  --primary: var(--color-blue-700);
-  --primary-foreground: var(--color-blue-50);
-  --sidebar-primary: var(--color-blue-500);
-  --sidebar-primary-foreground: var(--color-blue-50);
-  --background: oklch(0.141 0.005 285.823);
-  --foreground: oklch(0.85 0.005 65);
-  --card: oklch(0.21 0.006 285.885);
-  --card-foreground: oklch(0.85 0.005 65);
-  --popover: oklch(0.21 0.006 285.885);
-  --popover-foreground: oklch(0.85 0.005 65);
-  --secondary: oklch(0.24 0.006 286.033);
-  --secondary-foreground: oklch(0.7 0.005 65);
-  --muted: oklch(0.274 0.006 286.033);
-  --muted-foreground: oklch(0.705 0.015 286.067);
-  --accent: oklch(0.274 0.006 286.033);
-  --accent-foreground:  oklch(0.92 0.005 65);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.488 0.243 264.376);
-  --chart-1: var(--color-blue-300);
-  --chart-2: var(--color-blue-500);
-  --chart-3: var(--color-blue-600);
-  --chart-4: var(--color-blue-700);
-  --chart-5: var(--color-blue-800);
-  --sidebar: oklch(0.21 0.006 285.885);
-  --sidebar-foreground: oklch(0.85 0.005 65);
-  --sidebar-accent: oklch(0.274 0.006 286.033);
-  --sidebar-accent-foreground:  oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.488 0.243 264.376);
+  /* Semantic tokens */
+  --background: oklch(0.99 0.003 80);
+  --foreground: oklch(0.15 0.01 65);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.15 0.01 65);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.15 0.01 65);
+  --primary: oklch(0.32 0.07 180);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.96 0.005 80);
+  --secondary-foreground: oklch(0.3 0.01 65);
+  --muted: oklch(0.96 0.005 80);
+  --muted-foreground: oklch(0.5 0.01 65);
+  --accent: oklch(0.62 0.18 25);
+  --accent-foreground: oklch(0.99 0 0);
+  --destructive: oklch(0.62 0.18 25);
+  --destructive-foreground: oklch(0.99 0 0);
+  --border: oklch(0.91 0.005 80);
+  --input: oklch(0.91 0.005 80);
+  --ring: oklch(0.32 0.07 180);
+  --sidebar: oklch(0.22 0.06 180);
+  --sidebar-foreground: oklch(0.92 0.01 180);
+  --sidebar-primary: oklch(0.99 0 0);
+  --sidebar-primary-foreground: oklch(0.22 0.06 180);
+  --sidebar-accent: oklch(0.28 0.07 180);
+  --sidebar-accent-foreground: oklch(0.92 0.01 180);
+  --sidebar-border: oklch(0.28 0.06 180);
+  --sidebar-ring: oklch(0.62 0.18 25);
+  --chart-1: oklch(0.32 0.07 180);
+  --chart-2: oklch(0.62 0.18 25);
+  --chart-3: oklch(0.55 0.12 150);
+  --chart-4: oklch(0.65 0.1 240);
+  --chart-5: oklch(0.7 0.08 50);
 }
 
 @layer base {
@@ -119,59 +104,116 @@
   }
   body {
     @apply bg-background text-foreground;
+    font-family: 'Inter', sans-serif;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Space Grotesk', sans-serif;
+  }
+  .font-mono, code, .sku, .po-number {
+    font-family: 'IBM Plex Mono', monospace;
   }
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]),
   [type="button"]:not(:disabled),
   [type="submit"]:not(:disabled),
-  [type="reset"]:not(:disabled),
   a[href],
-  select:not(:disabled),
-  input[type="checkbox"]:not(:disabled),
-  input[type="radio"]:not(:disabled) {
+  select:not(:disabled) {
     @apply cursor-pointer;
   }
 }
 
 @layer components {
-  /**
-   * Custom container utility that centers content and adds responsive padding.
-   *
-   * This overrides Tailwind's default container behavior to:
-   * - Auto-center content (mx-auto)
-   * - Add responsive horizontal padding
-   * - Set max-width for large screens
-   *
-   * Usage: <div className="container">...</div>
-   *
-   * For custom widths, use max-w-* utilities directly:
-   * <div className="max-w-6xl mx-auto px-4">...</div>
-   */
   .container {
     width: 100%;
     margin-left: auto;
     margin-right: auto;
-    padding-left: 1rem; /* 16px - mobile padding */
+    padding-left: 1rem;
     padding-right: 1rem;
   }
-
   .flex {
     min-height: 0;
     min-width: 0;
   }
-
   @media (min-width: 640px) {
-    .container {
-      padding-left: 1.5rem; /* 24px - tablet padding */
-      padding-right: 1.5rem;
-    }
+    .container { padding-left: 1.5rem; padding-right: 1.5rem; }
+  }
+  @media (min-width: 1024px) {
+    .container { padding-left: 2rem; padding-right: 2rem; max-width: 1400px; }
   }
 
-  @media (min-width: 1024px) {
-    .container {
-      padding-left: 2rem; /* 32px - desktop padding */
-      padding-right: 2rem;
-      max-width: 1280px; /* Standard content width */
-    }
+  /* Status badge */
+  .status-badge {
+    @apply inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium;
+    font-family: 'Inter', sans-serif;
+  }
+
+  /* Category border accent */
+  .category-accent-tops { border-left: 3px solid #0E4D4D; }
+  .category-accent-outerwear { border-left: 3px solid #7C3D2E; }
+  .category-accent-knitwear { border-left: 3px solid #4A6741; }
+
+  /* Size pill */
+  .size-pill {
+    @apply inline-flex items-center justify-center w-8 h-6 rounded text-xs font-semibold;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  /* Sidebar nav item */
+  .nav-item {
+    @apply flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-all duration-150;
+  }
+  .nav-item:hover {
+    background: oklch(0.28 0.07 180);
+    color: white;
+  }
+  .nav-item.active {
+    background: oklch(0.28 0.07 180);
+    color: white;
+  }
+
+  /* KPI card */
+  .kpi-card {
+    @apply bg-white rounded-xl p-5 shadow-sm border border-[#E5E3DF];
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(14,77,77,0.1);
+  }
+
+  /* Data table */
+  .data-table th {
+    @apply text-xs font-semibold uppercase tracking-wider text-[#6B7280] bg-[#F4F3F0] px-4 py-3;
+    font-family: 'Inter', sans-serif;
+  }
+  .data-table td {
+    @apply px-4 py-3 text-sm border-b border-[#E5E3DF];
+  }
+  .data-table tr:hover td {
+    background: #F4F9F9;
+  }
+  .data-table tr:last-child td {
+    border-bottom: none;
   }
 }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #C8C6C0; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #0E4D4D; }
+
+/* Animations */
+@keyframes fadeSlideUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-up {
+  animation: fadeSlideUp 0.4s ease forwards;
+}
+.animate-fade-up-delay-1 { animation: fadeSlideUp 0.4s ease 0.05s forwards; opacity: 0; }
+.animate-fade-up-delay-2 { animation: fadeSlideUp 0.4s ease 0.1s forwards; opacity: 0; }
+.animate-fade-up-delay-3 { animation: fadeSlideUp 0.4s ease 0.15s forwards; opacity: 0; }
+.animate-fade-up-delay-4 { animation: fadeSlideUp 0.4s ease 0.2s forwards; opacity: 0; }
+.animate-fade-up-delay-5 { animation: fadeSlideUp 0.4s ease 0.25s forwards; opacity: 0; }
+.animate-fade-up-delay-6 { animation: fadeSlideUp 0.4s ease 0.3s forwards; opacity: 0; }
