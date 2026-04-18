@@ -164,13 +164,6 @@ export const stats = {
   avgMargin:       products.reduce((s, p) => s + p.margin_pct, 0) / products.length,
 };
 
-// ─── CHANNEL BREAKDOWN ────────────────────────────────────────────────────────
-export const channels = [
-  { name: "PR Store",     key: "pr_store" as const,  color: "#00D4FF" },
-  { name: "Web Store",    key: "web" as const,        color: "#39FF14" },
-  { name: "Madrid Store", key: "madrid" as const,     color: "#BF5FFF" },
-];
-
 // ─── NEON COLOR PALETTE ───────────────────────────────────────────────────────
 export const NEON = {
   blue:   "#00D4FF",
@@ -186,22 +179,6 @@ export const categoryColors: Record<string, string> = {
   "Tops":      NEON.blue,
   "Outerwear": NEON.purple,
   "Knitwear":  NEON.green,
-};
-
-export const statusColors: Record<string, { bg: string; text: string }> = {
-  "In Production":     { bg: "rgba(0,212,255,0.12)",   text: "#00D4FF" },
-  "Ordered":           { bg: "rgba(57,255,20,0.12)",   text: "#39FF14" },
-  "Delivered":         { bg: "rgba(57,255,20,0.18)",   text: "#39FF14" },
-  "✓ Delivered":       { bg: "rgba(57,255,20,0.18)",   text: "#39FF14" },
-  "↻ In Transit":      { bg: "rgba(0,212,255,0.12)",   text: "#00D4FF" },
-  "⚙ Production":      { bg: "rgba(0,212,255,0.12)",   text: "#00D4FF" },
-  "Pending":           { bg: "rgba(255,230,0,0.12)",   text: "#FFE600" },
-  "Awaiting Shipment": { bg: "rgba(255,230,0,0.12)",   text: "#FFE600" },
-  "✓ OK":              { bg: "rgba(57,255,20,0.12)",   text: "#39FF14" },
-  "⚠ REORDER":         { bg: "rgba(255,107,26,0.15)",  text: "#FF6B1A" },
-  "OUT OF STOCK":      { bg: "rgba(255,45,120,0.15)",  text: "#FF2D78" },
-  "Pre-Launch":        { bg: "rgba(191,95,255,0.12)",  text: "#BF5FFF" },
-  "Active":            { bg: "rgba(57,255,20,0.12)",   text: "#39FF14" },
 };
 
 // ─── API INTEGRATION HOOKS (ready to wire to real endpoints) ─────────────────
