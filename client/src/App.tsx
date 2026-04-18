@@ -13,6 +13,7 @@ import SizeMatrix from "./pages/SizeMatrix";
 import Inventory from "./pages/Inventory";
 import Orders from "./pages/Orders";
 import Analytics from "./pages/Analytics";
+import Shopify from "./pages/Shopify";
 import NotFound from "./pages/NotFound";
 
 function Layout({ children }: { children: React.ReactNode }) {
@@ -36,6 +37,7 @@ function Router() {
         <Route path="/inventory" component={Inventory} />
         <Route path="/orders" component={Orders} />
         <Route path="/analytics" component={Analytics} />
+        <Route path="/shopify" component={Shopify} />
         <Route component={NotFound} />
       </Switch>
     </Layout>

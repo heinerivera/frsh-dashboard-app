@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useLocation } from "wouter";
 import {
   LayoutDashboard, Package, Grid3X3, Warehouse,
-  ShoppingCart, ChevronLeft, ChevronRight, TrendingUp, Sun, Moon,
+  ShoppingCart, ChevronLeft, ChevronRight, TrendingUp, Sun, Moon, ShoppingBag,
 } from "lucide-react";
 import { useTheme } from "@/contexts/ThemeContext";
 import { FRSH_LOGO_URL, NEON } from "@/lib/data";
@@ -17,6 +17,7 @@ const navItems = [
   { path: "/inventory", label: "Inventory",        icon: Warehouse },
   { path: "/orders",    label: "Purchase Orders",  icon: ShoppingCart },
   { path: "/analytics", label: "Analytics",        icon: TrendingUp },
+  { path: "/shopify",   label: "Shopify",           icon: ShoppingBag, accent: "#96BF48" },
 ];
 
 export default function Sidebar() {
@@ -72,22 +73,27 @@ export default function Sidebar() {
 
         {/* Nav */}
         <nav className="flex-1 px-2 py-3 space-y-0.5 overflow-y-auto">
-          {navItems.map(({ path, label, icon: Icon }) => {
+          {navItems.map(({ path, label, icon: Icon, ...rest }) => {
+            const accent = (rest as { accent?: string }).accent ?? NEON.blue;
             const isActive = location === path;
+            const hexToRgba = (hex: string, a: number) => {
+              const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+              return `rgba(${r},${g},${b},${a})`;
+            };
             return (
               <button
                 key={path}
                 onClick={() => navigate(path)}
                 className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150 text-left"
                 style={{
-                  background: isActive ? "rgba(0,212,255,0.12)" : "transparent",
-                  color: isActive ? NEON.blue : "rgba(240,244,255,0.4)",
+                  background: isActive ? hexToRgba(accent, 0.12) : "transparent",
+                  color: isActive ? accent : "rgba(240,244,255,0.4)",
                   fontFamily: "'Inter', sans-serif",
-                  boxShadow: isActive ? `inset 0 0 0 1px rgba(0,212,255,0.2)` : "none",
+                  boxShadow: isActive ? `inset 0 0 0 1px ${hexToRgba(accent, 0.2)}` : "none",
                 }}
                 onMouseEnter={e => {
                   if (!isActive) {
-                    (e.currentTarget as HTMLElement).style.background = "rgba(0,212,255,0.06)";
+                    (e.currentTarget as HTMLElement).style.background = hexToRgba(accent, 0.06);
                     (e.currentTarget as HTMLElement).style.color = "rgba(240,244,255,0.75)";
                   }
                 }}
@@ -99,10 +105,10 @@ export default function Sidebar() {
                 }}
                 title={collapsed ? label : undefined}
               >
-                <Icon size={17} className="flex-shrink-0" style={{ filter: isActive ? `drop-shadow(0 0 4px ${NEON.blue})` : "none" }} />
+                <Icon size={17} className="flex-shrink-0" style={{ filter: isActive ? `drop-shadow(0 0 4px ${accent})` : "none" }} />
                 {!collapsed && <span className="truncate">{label}</span>}
                 {isActive && !collapsed && (
-                  <span className="ml-auto w-1.5 h-1.5 rounded-full" style={{ background: NEON.blue, boxShadow: `0 0 6px ${NEON.blue}` }} />
+                  <span className="ml-auto w-1.5 h-1.5 rounded-full" style={{ background: accent, boxShadow: `0 0 6px ${accent}` }} />
                 )}
               </button>
             );
