@@ -24,3 +24,14 @@ This log tracks the foundation/cleanup work done in Prompt 1.
 - [x] `pnpm exec tsc --noEmit` still passes with zero errors.
 - [x] `pnpm run build` still succeeds; the generated `index.html` dropped from ~368 KB to ~0.9 KB because the Manus debug collector is no longer injected.
 - [x] Remaining `manus.space` references are the hardcoded Shopify webhook URLs inside `client/src/pages/Shopify.tsx` — these are scheduled for removal in Phase 6.
+
+## Phase 2 — Shared Schemas & Types
+- [x] Created `shared/schemas/common.ts` — `BaseCurrency`, `CurrencyCode`, `DataSourceType`, `DataProvenance`, `ProductLifecycle`, `OrderStatus`, `InventoryHealth`, `Season`, `SalesChannel`.
+- [x] Created `shared/schemas/product.ts` — `Product` with `unit_cost_eur` (EUR at source) and `retail_price_usd` (USD at source). Margin is computed, not stored.
+- [x] Created `shared/schemas/sizeMatrix.ts` — `SizeRowInput` + `SizeRow` transform (adds a derived `total`). No cost/price fields here; those live on `Product`.
+- [x] Created `shared/schemas/inventory.ts` — `InventoryRow` with nested `channel_sales: { pr_store, web, madrid }` and no stored revenue/COGS/GP fields.
+- [x] Created `shared/schemas/shopify.ts` — `ShopifyOrderItem` + `ShopifyOrder` with a cross-field `.refine()` asserting `total == sum(items[].price)` within 1¢.
+- [x] Created `shared/schemas/index.ts` — barrel re-export of all schemas.
+- [x] `@shared/schemas` alias already resolves via `tsconfig.json` `paths` (no change needed).
+- [x] Verified via throwaway import file that `import { Product, ... } from "@shared/schemas"` compiles.
+- [x] `pnpm exec tsc --noEmit` and `pnpm run build` both still clean.
