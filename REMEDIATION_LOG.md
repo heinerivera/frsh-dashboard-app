@@ -97,3 +97,15 @@ Verified: `pnpm exec tsc --noEmit` clean; `pnpm run build` clean.
 - [x] `client/src/main.tsx` now wraps `<App/>` in both `React.StrictMode` and the existing `ErrorBoundary`. StrictMode will surface accidental effects and legacy lifecycle usage in dev.
 - [x] `ErrorBoundary` only renders the raw stack trace in dev (`import.meta.env.DEV`). In production it falls back to the friendly "An unexpected error occurred" card + reload button — no stack leak to end users.
 - [x] Verified tsc + build.
+
+## Phase 6 — Remove False UI Claims
+Most of the false-UI work landed alongside the Phase 3 refactor; this phase
+closes the remaining gaps.
+
+- [x] `Shopify.tsx` webhook URL — now derived as `${window.location.origin}/api/shopify/webhook` (both in the displayed code block and the copy-button handler). Phase 1 deletion of `.gitignore`-tracked manus URLs + Phase 3 rewrite already removed the hardcoded `manus.space` URL from both occurrences.
+- [x] `Shopify.tsx` connect flow — `handleConnect` no longer persists the access token to `localStorage`. Only `{ domain, connected, lastSync }` is stored; the token is cleared from state on successful submit. The demo notice above the form reads: "⚠️ Demo mode — this form stores nothing yet. Real Shopify sync lands in Prompt 2 once the backend is in place."
+- [x] `Dashboard.tsx` Integrations tab — API-key `<input readOnly>` removed entirely (along with the "stored securely and never exposed" lie). Each card now shows a single "Configure in Backend" button that fires a `toast()` explaining the feature lands in Prompt 2. A prominent banner above the grid reads: "🚧 Integration layer under construction. Entering keys here has no effect yet — configuration requires the backend that ships in Prompt 2."
+- [x] `Dashboard.tsx` DOM-direct toast replaced with `sonner`'s `toast()` (also satisfies Phase 8.6).
+- [x] Created `.env.example` at repo root with VITE_* frontend vars, server-only secrets (SESSION_SECRET, DATABASE_URL, SHOPIFY_*), and optional analytics vars.
+- [x] Created `README.md` at repo root with: setup steps (corepack enable, pnpm install, cp .env.example .env, pnpm dev), project layout, scripts table, data-model notes (explicit currency, computed margins, Shopify total reconciliation), and a "What Prompt 2 will add" section so future contributors understand the scope.
+- [x] Grep sweep across `client/`, `server/`, `shared/`: zero remaining references to `manus.space`, `butterfly-effect`, or `frshorder-nvw7`.

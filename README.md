@@ -1,0 +1,93 @@
+# FRSH Dashboard
+
+Retail / e-commerce operations dashboard for FRSH Co. — a fashion brand with
+stores in Puerto Rico, Madrid, and a Shopify web store.
+
+**Status:** This repository currently ships the **frontend foundation only**
+(Prompt 1 of the remediation plan). The production backend — database,
+authentication, Shopify sync, and file-upload ingestion — arrives in a
+subsequent phase ("Prompt 2"). The app runs today against a hardcoded
+**demo data source** that exercises every view; when real data sources land,
+swapping them in is a file-level change to `client/src/data/`.
+
+## Stack
+
+- React 19 + TypeScript + Vite + Wouter
+- Radix UI + Tailwind CSS 4
+- Recharts for data viz
+- Zod for shared schemas (`shared/schemas/`)
+- Express (reserved for the backend that lands in Prompt 2)
+- pnpm 10 (via corepack)
+
+## Getting started
+
+```bash
+corepack enable           # one-time, so pnpm is on PATH
+pnpm install --frozen-lockfile
+cp .env.example .env      # fill in values you care about; all are optional in demo mode
+pnpm dev                  # http://localhost:3000
+```
+
+You should see the "📁 DEMO MODE" banner at the top of every page — that's
+intentional. It disappears once a live `DataSource` is wired up.
+
+## Useful scripts
+
+| Script              | What it does                                       |
+|---------------------|----------------------------------------------------|
+| `pnpm dev`          | Vite dev server with HMR                           |
+| `pnpm run build`    | Production build (frontend + server entry)         |
+| `pnpm run preview`  | Serve the production build locally                 |
+| `pnpm run check`    | `tsc --noEmit`                                     |
+| `pnpm test`         | Run unit tests (Vitest)                            |
+| `pnpm run format`   | Prettier write                                     |
+
+## Project layout
+
+```
+client/src/
+├── App.tsx                # router + demo-mode banner
+├── main.tsx               # StrictMode + ErrorBoundary root
+├── components/            # shared UI
+├── data/
+│   ├── DataSource.ts      # interface every source implements
+│   ├── hooks.ts           # useProducts / useInventory / useShopifyOrders / useSizeMatrix
+│   ├── index.ts           # active-source picker (demo today; real sources later)
+│   └── sources/
+│       ├── DemoDataSource.ts  # dev-mode schema-validated demo source
+│       └── demoData.ts        # all hardcoded seed data
+├── lib/
+│   ├── constants.ts       # NEON palette, logo URL, APP_SETTINGS
+│   ├── currency.ts        # formatUSD/EUR, FX rate, formatPct
+│   ├── stats.ts           # computeStats() — pure function of data
+│   └── utils.ts
+└── pages/                 # one file per top-level route
+shared/
+├── const.ts
+└── schemas/               # Zod schemas (Product, SizeRow, InventoryRow, ShopifyOrder, DataProvenance)
+server/
+└── index.ts               # minimal Express entry (placeholder for Prompt 2)
+```
+
+## Data model notes
+
+- Currency is **explicit**: `unit_cost_eur` and `retail_price_usd`. FX rate
+  lives in `client/src/lib/currency.ts` (`DEFAULT_EUR_USD`) and is threaded
+  through `computeStats(...)` explicitly.
+- Margins, revenue, COGS, and in-stock counts are **computed**, never stored
+  — see `client/src/lib/stats.ts`.
+- `ShopifyOrder.total` must equal the sum of `items[].price` (enforced by
+  `.refine()` in `shared/schemas/shopify.ts`). The demo data obeys this.
+
+## What Prompt 2 will add
+
+- A real Express/Postgres backend with auth.
+- Shopify OAuth + webhook receiver (schema already roughed in).
+- XLSX/CSV uploads for wholesale, POS exports, purchase orders.
+- An `ApiDataSource` that swaps in for `DemoDataSource` without touching page components.
+
+## Reporting problems
+
+Keep additions terse. If you find demo data that doesn't round-trip through
+the Zod schemas, `DemoDataSource` will throw in dev — fix the data in
+`client/src/data/sources/demoData.ts`, not the schema.
