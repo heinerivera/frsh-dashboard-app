@@ -109,3 +109,29 @@ closes the remaining gaps.
 - [x] Created `.env.example` at repo root with VITE_* frontend vars, server-only secrets (SESSION_SECRET, DATABASE_URL, SHOPIFY_*), and optional analytics vars.
 - [x] Created `README.md` at repo root with: setup steps (corepack enable, pnpm install, cp .env.example .env, pnpm dev), project layout, scripts table, data-model notes (explicit currency, computed margins, Shopify total reconciliation), and a "What Prompt 2 will add" section so future contributors understand the scope.
 - [x] Grep sweep across `client/`, `server/`, `shared/`: zero remaining references to `manus.space`, `butterfly-effect`, or `frshorder-nvw7`.
+
+## Phase 7 — Tests
+- [x] `vitest.config.ts` at repo root: `environment: "node"`, `globals: true`, with `@` and `@shared` aliases matching `tsconfig.json`. Using `node` instead of the prompt's suggested `jsdom` because none of this phase's tests need the DOM and `jsdom` isn't in dependencies (the prompt forbids adding deps without approval). Switching to jsdom + adding the dep is the right call once the first component test lands.
+- [x] `package.json` scripts gain `"test": "vitest run"` and `"test:watch": "vitest"`.
+- [x] `client/src/lib/stats.test.ts` — 10 assertions across 9 tests:
+  - empty-inventory/matrix/products → all zeros
+  - `fillRate = received / ordered`
+  - `totalSold` sums `channel_sales.{pr_store, web, madrid}`
+  - `totalRevenueUsd` uses units *sold*, not ordered
+  - `totalCostUsd` uses units *ordered* (cost of goods ordered)
+  - inventory rows with refs that don't parse to a product (e.g. `"5a"`) contribute to quantity totals but not to revenue/cost — matches the documented demo-data behavior
+  - `avgCatalogMarginPct` is an unweighted mean across products
+  - `grossMarginPct` handles zero retail, responds to FX
+- [x] `client/src/data/sources/DemoDataSource.test.ts` — 6 tests:
+  - source reports `isLive=false` and name `"Demo Mode"`
+  - `getProducts`/`getSizeMatrix`/`getInventory` rows all round-trip through their Zod schemas
+  - `getShopifyOrders` rows reconcile: `total ≈ sum(items[].price)` within 1¢
+  - every SKU referenced by a Shopify order exists in the product catalog (the Phase 3 fix for previously-orphaned SKUs)
+- [x] `client/src/pages/Shopify.calcOrderFinancials.test.ts` — 5 tests, including the crucial regression guard:
+  - mapped SKU → EUR cost × FX × qty
+  - qty multiplier applies correctly
+  - **unmapped SKU uses 35% of the LINE price, not the order total** — this is the fix for the old bug where a 3-line order with unknown SKUs inflated cost ~3× and produced negative gross profit. Test asserts `totalCostUsd == 105` (not 315) and `grossProfitUsd > 0`.
+  - mapped + unmapped in the same order: fx applies only to the mapped side
+  - `total=0` → `grossMarginPct=0` without throwing
+- [x] Results: **3 files, 21 tests, all passing** (`pnpm test`).
+- [x] `.github/workflows/ci.yml` — added a "Run tests" step between the TypeScript check and the build.
