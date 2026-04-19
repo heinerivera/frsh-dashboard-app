@@ -1,51 +1,78 @@
 // Analytics — Midnight Neon Theme
+import { useMemo } from "react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, RadarChart, Radar, PolarGrid, PolarAngleAxis,
   ScatterChart, Scatter, ZAxis,
 } from "recharts";
-import { products, sizeMatrix, inventory, stats, NEON } from "@/lib/data";
-
-const tooltipStyle = {
-  fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, borderRadius: 8,
-  border: "1px solid rgba(0,212,255,0.2)",
-  background: "#0D1220",
-  color: "#F0F4FF",
-};
-
-const scatterData = products.map(p => ({
-  name: p.name.split(" — ")[0],
-  cost: p.unit_cost,
-  margin: p.margin_pct,
-  retail: p.retail_price,
-  z: 80,
-}));
-
-const categoryData = Object.entries(
-  products.reduce((acc, p) => {
-    if (!acc[p.category]) acc[p.category] = 0;
-    acc[p.category]++;
-    return acc;
-  }, {} as Record<string, number>)
-).map(([name, value]) => ({ name, value }));
-
-const radarData = [
-  { metric: "Fill Rate",    value: stats.totalOrdered > 0 ? Math.round((stats.totalReceived / stats.totalOrdered) * 100) : 0 },
-  { metric: "Sell-Through", value: stats.totalReceived > 0 ? Math.round((stats.totalSold / Math.max(stats.totalReceived, 1)) * 100) : 0 },
-  { metric: "In Stock %",   value: stats.totalOrdered > 0 ? Math.round((stats.totalInStock / Math.max(stats.totalOrdered, 1)) * 100) : 0 },
-  { metric: "Avg Margin",   value: Math.round(stats.avgMargin) },
-  { metric: "Variants",     value: Math.round((stats.numColorVariants / 30) * 100) },
-];
-
-const colorData = sizeMatrix.slice(0, 12).map(r => ({
-  name: `R${r.ref} ${r.color.slice(0, 6)}`,
-  units: r.total,
-  cost: r.total_cost || 0,
-}));
+import { useInventory, useProducts, useSizeMatrix } from "@/data/hooks";
+import { NEON } from "@/lib/constants";
+import { DEFAULT_EUR_USD, formatUSD, formatPct } from "@/lib/currency";
+import { computeStats, grossMarginPct } from "@/lib/stats";
+import { tooltipStyle } from "@/lib/chartStyles";
 
 const PIE_COLORS = [NEON.blue, NEON.green, NEON.pink, NEON.yellow, NEON.purple, NEON.orange];
 
 export default function Analytics() {
+  const { data: products } = useProducts();
+  const { data: sizeMatrix } = useSizeMatrix();
+  const { data: inventory } = useInventory();
+
+  const stats = useMemo(
+    () => computeStats(products, sizeMatrix, inventory, { eurToUsd: DEFAULT_EUR_USD }),
+    [products, sizeMatrix, inventory]
+  );
+
+  const productByRef = useMemo(() => new Map(products.map((p) => [p.ref, p])), [products]);
+
+  const scatterData = useMemo(
+    () =>
+      products.map((p) => ({
+        name: p.name,
+        cost: p.unit_cost_eur,
+        margin: grossMarginPct(p, DEFAULT_EUR_USD),
+        retail: p.retail_price_usd,
+        z: 80,
+      })),
+    [products]
+  );
+
+  const categoryData = useMemo(
+    () =>
+      Object.entries(
+        products.reduce((acc, p) => {
+          acc[p.category] = (acc[p.category] || 0) + 1;
+          return acc;
+        }, {} as Record<string, number>)
+      ).map(([name, value]) => ({ name, value })),
+    [products]
+  );
+
+  const radarData = useMemo(
+    () => [
+      { metric: "Fill Rate",    value: Math.round(stats.fillRate * 100) },
+      { metric: "Sell-Through", value: Math.round(stats.sellThroughRate * 100) },
+      { metric: "In Stock %",   value: stats.totalOrdered > 0 ? Math.round((stats.totalInStock / Math.max(stats.totalOrdered, 1)) * 100) : 0 },
+      { metric: "Avg Margin",   value: Math.round(stats.avgCatalogMarginPct) },
+      { metric: "Variants",     value: Math.round((stats.numColorVariants / 30) * 100) },
+    ],
+    [stats]
+  );
+
+  const colorData = useMemo(
+    () =>
+      sizeMatrix.slice(0, 12).map((r) => {
+        const p = productByRef.get(r.ref);
+        const totalCostEur = p ? p.unit_cost_eur * r.total : 0;
+        return {
+          name: `R${r.ref} ${r.color.slice(0, 6)}`,
+          units: r.total,
+          cost: totalCostEur,
+        };
+      }),
+    [sizeMatrix, productByRef]
+  );
+
   return (
     <div className="flex flex-col min-h-screen bg-background">
       {/* Header */}
@@ -71,7 +98,7 @@ export default function Analytics() {
                 <XAxis type="number" tick={{ fill: "rgba(240,244,255,0.4)", fontSize: 10, fontFamily: "'IBM Plex Mono', monospace" }} axisLine={false} tickLine={false} />
                 <YAxis type="category" dataKey="name" tick={{ fill: "rgba(240,244,255,0.4)", fontSize: 9, fontFamily: "'IBM Plex Mono', monospace" }} axisLine={false} tickLine={false} width={70} />
                 <Tooltip contentStyle={tooltipStyle} />
-                <Bar dataKey="units" fill={NEON.blue} radius={[0,4,4,0]}
+                <Bar dataKey="units" fill={NEON.blue} radius={[0, 4, 4, 0]}
                   style={{ filter: `drop-shadow(0 0 4px ${NEON.blue}60)` }} />
               </BarChart>
             </ResponsiveContainer>
@@ -85,7 +112,7 @@ export default function Analytics() {
               <PieChart>
                 <Pie data={categoryData} cx="50%" cy="50%" outerRadius={85} innerRadius={45}
                   paddingAngle={4} dataKey="value"
-                  label={({ name, percent }) => `${name} ${(percent*100).toFixed(0)}%`}
+                  label={({ name, percent }) => `${name} ${((percent ?? 0) * 100).toFixed(0)}%`}
                   labelLine={false}
                   style={{ fontSize: 11, fontFamily: "'IBM Plex Mono', monospace", fill: "rgba(240,244,255,0.7)" }}>
                   {categoryData.map((_, i) => (
@@ -145,7 +172,7 @@ export default function Analytics() {
               <XAxis dataKey="name" tick={{ fill: "rgba(240,244,255,0.4)", fontSize: 9, fontFamily: "'IBM Plex Mono', monospace" }} axisLine={false} tickLine={false} />
               <YAxis tick={{ fill: "rgba(240,244,255,0.4)", fontSize: 10, fontFamily: "'IBM Plex Mono', monospace" }} axisLine={false} tickLine={false} />
               <Tooltip contentStyle={tooltipStyle} />
-              <Bar dataKey="cost" name="Total Cost €" fill={NEON.yellow} radius={[4,4,0,0]}
+              <Bar dataKey="cost" name="Total Cost €" fill={NEON.yellow} radius={[4, 4, 0, 0]}
                 style={{ filter: `drop-shadow(0 0 4px ${NEON.yellow}60)` }} />
             </BarChart>
           </ResponsiveContainer>
@@ -154,10 +181,10 @@ export default function Analytics() {
         {/* Summary stats row */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[
-            { label: "Total COGS",            value: `€${stats.totalCost.toLocaleString()}`,                    color: NEON.pink },
-            { label: "Retail Potential",       value: `$${Math.round(stats.totalRetailPotential).toLocaleString()}`, color: NEON.green },
-            { label: "Avg Margin",             value: `${stats.avgMargin.toFixed(1)}%`,                          color: NEON.purple },
-            { label: "Total Color Variants",   value: stats.numColorVariants,                                    color: NEON.blue },
+            { label: "Total COGS (USD)",     value: formatUSD(stats.totalCostUsd), color: NEON.pink },
+            { label: "Retail Potential",     value: formatUSD(stats.totalRetailPotentialUsd), color: NEON.green },
+            { label: "Avg Catalog Margin",   value: formatPct(stats.avgCatalogMarginPct), color: NEON.purple },
+            { label: "Total Color Variants", value: String(stats.numColorVariants), color: NEON.blue },
           ].map(({ label, value, color }) => (
             <div key={label} className="bg-card rounded-xl border border-border p-4 animate-fade-up text-center">
               <div className="text-xl font-bold" style={{ color, fontFamily: "'IBM Plex Mono', monospace" }}>{value}</div>

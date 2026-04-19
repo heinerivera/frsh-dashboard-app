@@ -1,62 +1,101 @@
 // Dashboard — Midnight Neon Theme
-// Colors: bg #080C14 · cyan #00D4FF · green #39FF14 · pink #FF2D78 · purple #BF5FFF · yellow #FFE600
-
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell, AreaChart, Area,
+  PieChart, Pie, Cell,
 } from "recharts";
-import { Package, DollarSign, Warehouse, TrendingUp, Zap, Globe, ShoppingBag, RefreshCw } from "lucide-react";
-import { stats, inventory, sizeMatrix, products, categoryColors, NEON, FRSH_LOGO_URL, apiIntegrations } from "@/lib/data";
+import { Package, Euro, Percent, TrendingUp, Palette, Globe, ShoppingBag, RefreshCw } from "lucide-react";
+import { toast } from "sonner";
+import { useInventory, useProducts, useSizeMatrix } from "@/data/hooks";
+import { DEMO_API_INTEGRATIONS } from "@/data/sources/demoData";
+import { NEON, FRSH_LOGO_URL, categoryColors } from "@/lib/constants";
+import { DEFAULT_EUR_USD, formatEUR, formatUSD, formatPct } from "@/lib/currency";
+import { computeStats, grossMarginPct } from "@/lib/stats";
+import { tooltipStyle } from "@/lib/chartStyles";
 import StatusBadge from "@/components/StatusBadge";
-
-// ── Chart data ────────────────────────────────────────────────────────────────
-const refs = [1,2,3,4,5,6,7,8,9,10,11];
-const unitsByRef = refs.map(ref => ({
-  name: `REF ${ref}`,
-  units: sizeMatrix.filter(r => r.ref === ref).reduce((s, r) => s + r.total, 0),
-  cost: sizeMatrix.filter(r => r.ref === ref).reduce((s, r) => s + (r.total_cost || 0), 0),
-})).filter(r => r.units > 0);
-
-const sizeDistribution = [
-  { name: "XS",  value: sizeMatrix.reduce((s, r) => s + r.xs, 0) },
-  { name: "S",   value: sizeMatrix.reduce((s, r) => s + r.s, 0) },
-  { name: "M",   value: sizeMatrix.reduce((s, r) => s + r.m, 0) },
-  { name: "L",   value: sizeMatrix.reduce((s, r) => s + r.l, 0) },
-  { name: "XL",  value: sizeMatrix.reduce((s, r) => s + r.xl, 0) },
-  { name: "XXL", value: sizeMatrix.reduce((s, r) => s + r.xxl, 0) },
-].filter(d => d.value > 0);
-
-const marginData = products
-  .filter((p, i, arr) => arr.findIndex(x => x.name.split(" — ")[0] === p.name.split(" — ")[0]) === i)
-  .map(p => ({ name: p.name.split(" — ")[0], cost: p.unit_cost, retail: p.retail_price, margin: p.margin_pct }));
 
 const PIE_COLORS = [NEON.blue, NEON.green, NEON.pink, NEON.yellow, NEON.purple, NEON.orange];
 
-const tooltipStyle = {
-  fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, borderRadius: 8,
-  border: "1px solid rgba(0,212,255,0.2)",
-  background: "#0D1220",
-  color: "#F0F4FF",
-};
+function freshnessLabel(iso: string | undefined): string {
+  if (!iso) return "never";
+  const diffMs = Date.now() - new Date(iso).getTime();
+  const mins = Math.round(diffMs / 60000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins} min ago`;
+  const hrs = Math.round(mins / 60);
+  return `${hrs} h ago`;
+}
 
 export default function Dashboard() {
   const [activeTab, setActiveTab] = useState<"overview" | "orders" | "inventory" | "integrations">("overview");
+  const { data: products, provenance } = useProducts();
+  const { data: sizeMatrix } = useSizeMatrix();
+  const { data: inventory } = useInventory();
+
+  const stats = useMemo(
+    () => computeStats(products, sizeMatrix, inventory, { eurToUsd: DEFAULT_EUR_USD }),
+    [products, sizeMatrix, inventory]
+  );
+
+  // Chart datasets
+  const unitsByRef = useMemo(() => {
+    const productByRef = new Map(products.map((p) => [p.ref, p]));
+    const grouped = new Map<number, { units: number; cost: number }>();
+    for (const r of sizeMatrix) {
+      const p = productByRef.get(r.ref);
+      const g = grouped.get(r.ref) ?? { units: 0, cost: 0 };
+      g.units += r.total;
+      g.cost += (p?.unit_cost_eur ?? 0) * r.total;
+      grouped.set(r.ref, g);
+    }
+    return Array.from(grouped.entries())
+      .sort(([a], [b]) => a - b)
+      .map(([ref, v]) => ({ name: `REF ${ref}`, units: v.units, cost: v.cost }))
+      .filter((r) => r.units > 0);
+  }, [products, sizeMatrix]);
+
+  const sizeDistribution = useMemo(
+    () =>
+      [
+        { name: "XS",  value: sizeMatrix.reduce((s, r) => s + r.xs, 0) },
+        { name: "S",   value: sizeMatrix.reduce((s, r) => s + r.s, 0) },
+        { name: "M",   value: sizeMatrix.reduce((s, r) => s + r.m, 0) },
+        { name: "L",   value: sizeMatrix.reduce((s, r) => s + r.l, 0) },
+        { name: "XL",  value: sizeMatrix.reduce((s, r) => s + r.xl, 0) },
+        { name: "XXL", value: sizeMatrix.reduce((s, r) => s + r.xxl, 0) },
+      ].filter((d) => d.value > 0),
+    [sizeMatrix]
+  );
+
+  const marginData = useMemo(() => {
+    const seen = new Set<string>();
+    return products
+      .filter((p) => {
+        if (seen.has(p.name)) return false;
+        seen.add(p.name);
+        return true;
+      })
+      .map((p) => ({
+        name: p.name,
+        cost: p.unit_cost_eur,
+        retail: p.retail_price_usd,
+        margin: grossMarginPct(p, DEFAULT_EUR_USD),
+      }));
+  }, [products]);
 
   const kpis = [
-    { label: "Total Units Ordered",   value: stats.totalOrdered.toLocaleString(),            icon: Package,      color: NEON.blue,   bg: "rgba(0,212,255,0.1)",   sub: "2 orders · 23 variants" },
-    { label: "Total Cost (€)",        value: `€${stats.totalCost.toLocaleString()}`,         icon: DollarSign,   color: NEON.yellow, bg: "rgba(255,230,0,0.1)",   sub: "COGS across all REFs" },
-    { label: "Retail Potential ($)",  value: `$${Math.round(stats.totalRetailPotential).toLocaleString()}`, icon: TrendingUp, color: NEON.green, bg: "rgba(57,255,20,0.1)", sub: "At full sell-through" },
-    { label: "Avg Margin",            value: `${stats.avgMargin.toFixed(1)}%`,               icon: Warehouse,    color: NEON.purple, bg: "rgba(191,95,255,0.1)",  sub: "Across all products" },
-    { label: "Product SKUs",          value: stats.numProducts,                              icon: ShoppingBag,  color: NEON.pink,   bg: "rgba(255,45,120,0.1)",  sub: "3 categories" },
-    { label: "Color Variants",        value: stats.numColorVariants,                         icon: Zap,          color: NEON.orange, bg: "rgba(255,107,26,0.1)",  sub: "Across all REFs" },
+    { label: "Total Units Ordered",  value: stats.totalOrdered.toLocaleString(),     icon: Package,    color: NEON.blue,   bg: "rgba(0,212,255,0.1)",   sub: `${new Set(inventory.map((i) => i.order_number)).size} orders · ${stats.numColorVariants} variants` },
+    { label: "Total Cost (USD)",     value: formatUSD(stats.totalCostUsd),           icon: Euro,       color: NEON.yellow, bg: "rgba(255,230,0,0.1)",   sub: "COGS across all REFs" },
+    { label: "Retail Potential",     value: formatUSD(stats.totalRetailPotentialUsd), icon: TrendingUp, color: NEON.green,  bg: "rgba(57,255,20,0.1)",  sub: "At full sell-through" },
+    { label: "Avg Catalog Margin",   value: formatPct(stats.avgCatalogMarginPct),    icon: Percent,    color: NEON.purple, bg: "rgba(191,95,255,0.1)",  sub: "Across all products" },
+    { label: "Product SKUs",         value: stats.numProducts,                        icon: ShoppingBag,color: NEON.pink,   bg: "rgba(255,45,120,0.1)",  sub: `${new Set(products.map((p) => p.category)).size} categories` },
+    { label: "Color Variants",       value: stats.numColorVariants,                   icon: Palette,    color: NEON.orange, bg: "rgba(255,107,26,0.1)",  sub: "Across all REFs" },
   ];
 
   return (
     <div className="flex flex-col min-h-screen bg-background">
       {/* Hero Header */}
       <div className="relative overflow-hidden" style={{ background: "linear-gradient(135deg, #080C14 0%, #0D1628 50%, #0A0F1E 100%)", borderBottom: "1px solid rgba(0,212,255,0.15)" }}>
-        {/* Neon grid overlay */}
         <div className="absolute inset-0 pointer-events-none" style={{
           backgroundImage: "linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px)",
           backgroundSize: "40px 40px",
@@ -74,16 +113,17 @@ export default function Dashboard() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs" style={{ background: "rgba(57,255,20,0.1)", border: "1px solid rgba(57,255,20,0.2)", color: NEON.green, fontFamily: "'IBM Plex Mono', monospace" }}>
-              <div className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: NEON.green }} />
-              LIVE DATA
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs"
+              style={{ background: "rgba(0,212,255,0.08)", border: "1px solid rgba(0,212,255,0.18)", color: NEON.blue, fontFamily: "'IBM Plex Mono', monospace" }}>
+              <div className="w-1.5 h-1.5 rounded-full" style={{ background: NEON.blue }} />
+              {provenance ? `Source: ${provenance.source} · ${freshnessLabel(provenance.ingested_at)}` : "Source: —"}
             </div>
           </div>
         </div>
 
         {/* Tab nav */}
         <div className="px-6 flex gap-1 pb-0">
-          {(["overview", "orders", "inventory", "integrations"] as const).map(tab => (
+          {(["overview", "orders", "inventory", "integrations"] as const).map((tab) => (
             <button key={tab} onClick={() => setActiveTab(tab)}
               className="px-4 py-2.5 text-sm font-medium capitalize transition-all rounded-t-lg"
               style={{
@@ -99,11 +139,9 @@ export default function Dashboard() {
       </div>
 
       <div className="px-6 py-6 space-y-6">
-
         {/* ── OVERVIEW TAB ── */}
         {activeTab === "overview" && (
           <>
-            {/* KPI Grid */}
             <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
               {kpis.map(({ label, value, icon: Icon, color, bg, sub }) => (
                 <div key={label} className="kpi-card group cursor-default" style={{ transition: "all 0.2s" }}>
@@ -119,7 +157,6 @@ export default function Dashboard() {
 
             {/* Charts row */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {/* Units by REF */}
               <div className="bg-card rounded-xl border border-border p-5 animate-fade-up">
                 <div className="text-sm font-semibold text-foreground mb-4" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
                   Units Ordered by REF
@@ -130,13 +167,12 @@ export default function Dashboard() {
                     <XAxis dataKey="name" tick={{ fill: "rgba(240,244,255,0.4)", fontSize: 10, fontFamily: "'IBM Plex Mono', monospace" }} axisLine={false} tickLine={false} />
                     <YAxis tick={{ fill: "rgba(240,244,255,0.4)", fontSize: 10, fontFamily: "'IBM Plex Mono', monospace" }} axisLine={false} tickLine={false} />
                     <Tooltip contentStyle={tooltipStyle} />
-                    <Bar dataKey="units" fill={NEON.blue} radius={[4,4,0,0]}
+                    <Bar dataKey="units" fill={NEON.blue} radius={[4, 4, 0, 0]}
                       style={{ filter: `drop-shadow(0 0 6px ${NEON.blue}80)` }} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
 
-              {/* Size distribution pie */}
               <div className="bg-card rounded-xl border border-border p-5 animate-fade-up">
                 <div className="text-sm font-semibold text-foreground mb-4" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
                   Size Distribution
@@ -144,7 +180,7 @@ export default function Dashboard() {
                 <ResponsiveContainer width="100%" height={220}>
                   <PieChart>
                     <Pie data={sizeDistribution} cx="50%" cy="50%" innerRadius={55} outerRadius={85}
-                      paddingAngle={3} dataKey="value" label={({ name, percent }) => `${name} ${(percent*100).toFixed(0)}%`}
+                      paddingAngle={3} dataKey="value" label={({ name, percent }) => `${name} ${((percent ?? 0) * 100).toFixed(0)}%`}
                       labelLine={false}
                       style={{ fontSize: 11, fontFamily: "'IBM Plex Mono', monospace", fill: "rgba(240,244,255,0.7)" }}>
                       {sizeDistribution.map((_, i) => (
@@ -169,8 +205,8 @@ export default function Dashboard() {
                   <XAxis dataKey="name" tick={{ fill: "rgba(240,244,255,0.4)", fontSize: 10, fontFamily: "'IBM Plex Mono', monospace" }} axisLine={false} tickLine={false} />
                   <YAxis tick={{ fill: "rgba(240,244,255,0.4)", fontSize: 10, fontFamily: "'IBM Plex Mono', monospace" }} axisLine={false} tickLine={false} />
                   <Tooltip contentStyle={tooltipStyle} />
-                  <Bar dataKey="cost"   name="Unit Cost €"   fill={NEON.pink}   radius={[4,4,0,0]} style={{ filter: `drop-shadow(0 0 4px ${NEON.pink}60)` }} />
-                  <Bar dataKey="retail" name="Retail Price $" fill={NEON.green}  radius={[4,4,0,0]} style={{ filter: `drop-shadow(0 0 4px ${NEON.green}60)` }} />
+                  <Bar dataKey="cost"   name="Unit Cost €"    fill={NEON.pink}  radius={[4, 4, 0, 0]} style={{ filter: `drop-shadow(0 0 4px ${NEON.pink}60)` }} />
+                  <Bar dataKey="retail" name="Retail Price $" fill={NEON.green} radius={[4, 4, 0, 0]} style={{ filter: `drop-shadow(0 0 4px ${NEON.green}60)` }} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -179,12 +215,12 @@ export default function Dashboard() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {Object.entries(
                 products.reduce((acc, p) => {
-                  if (!acc[p.category]) acc[p.category] = { count: 0, cost: 0, margin: 0 };
+                  if (!acc[p.category]) acc[p.category] = { count: 0, costEur: 0, marginPct: 0 };
                   acc[p.category].count++;
-                  acc[p.category].cost += p.unit_cost;
-                  acc[p.category].margin += p.margin_pct;
+                  acc[p.category].costEur += p.unit_cost_eur;
+                  acc[p.category].marginPct += grossMarginPct(p, DEFAULT_EUR_USD);
                   return acc;
-                }, {} as Record<string, { count: number; cost: number; margin: number }>)
+                }, {} as Record<string, { count: number; costEur: number; marginPct: number }>)
               ).map(([cat, data]) => {
                 const color = categoryColors[cat] || NEON.blue;
                 return (
@@ -197,7 +233,7 @@ export default function Dashboard() {
                       {data.count} SKUs
                     </div>
                     <div className="text-xs text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>
-                      Avg cost €{(data.cost / data.count).toFixed(2)} · Avg margin {(data.margin / data.count).toFixed(1)}%
+                      Avg cost {formatEUR(data.costEur / data.count)} · Avg margin {formatPct(data.marginPct / data.count)}
                     </div>
                   </div>
                 );
@@ -232,18 +268,29 @@ export default function Dashboard() {
                   </tr>
                 </thead>
                 <tbody>
-                  {inventory.slice(0, 15).map((r, i) => (
-                    <tr key={`${r.order}-${r.ref}-${r.color}`} className={i % 2 === 0 ? "" : "bg-muted/10"}>
-                      <td><span className="text-xs font-bold" style={{ color: NEON.blue, fontFamily: "'IBM Plex Mono', monospace" }}>#{r.order}</span></td>
-                      <td><span className="font-bold" style={{ color: NEON.purple, fontFamily: "'IBM Plex Mono', monospace" }}>REF {r.ref}</span></td>
-                      <td className="font-medium text-foreground">{r.product}</td>
-                      <td className="text-muted-foreground">{r.color}</td>
-                      <td className="text-right font-bold" style={{ color: NEON.green, fontFamily: "'IBM Plex Mono', monospace" }}>{r.ordered}</td>
-                      <td className="text-right text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>€{r.unit_cost}</td>
-                      <td className="text-right text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>${r.retail}</td>
-                      <td><StatusBadge status={r.status} /></td>
+                  {inventory.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="text-center py-10 text-muted-foreground" style={{ fontFamily: "'Inter', sans-serif" }}>
+                        No order data loaded yet.
+                      </td>
                     </tr>
-                  ))}
+                  ) : (
+                    inventory.slice(0, 15).map((r, i) => {
+                      const p = products.find((pp) => pp.ref === Number(r.ref));
+                      return (
+                        <tr key={`${r.order_number}-${r.ref}-${r.color}`} className={i % 2 === 0 ? "" : "bg-muted/10"}>
+                          <td><span className="text-xs font-bold" style={{ color: NEON.blue, fontFamily: "'IBM Plex Mono', monospace" }}>#{r.order_number}</span></td>
+                          <td><span className="font-bold" style={{ color: NEON.purple, fontFamily: "'IBM Plex Mono', monospace" }}>REF {r.ref}</span></td>
+                          <td className="font-medium text-foreground">{r.product_name}</td>
+                          <td className="text-muted-foreground">{r.color}</td>
+                          <td className="text-right font-bold" style={{ color: NEON.green, fontFamily: "'IBM Plex Mono', monospace" }}>{r.ordered_qty}</td>
+                          <td className="text-right text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{p ? formatEUR(p.unit_cost_eur) : "—"}</td>
+                          <td className="text-right text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{p ? formatUSD(p.retail_price_usd, true) : "—"}</td>
+                          <td><StatusBadge kind="order" status={r.status} /></td>
+                        </tr>
+                      );
+                    })
+                  )}
                 </tbody>
               </table>
             </div>
@@ -291,17 +338,29 @@ export default function Dashboard() {
                     </tr>
                   </thead>
                   <tbody>
-                    {inventory.map((r, i) => (
-                      <tr key={`${r.order}-${r.ref}-${r.color}`} className={i % 2 === 0 ? "" : "bg-muted/10"}>
-                        <td className="font-medium text-foreground">{r.product}</td>
-                        <td className="text-muted-foreground">{r.color}</td>
-                        <td className="text-right" style={{ color: NEON.blue, fontFamily: "'IBM Plex Mono', monospace" }}>{r.ordered}</td>
-                        <td className="text-right" style={{ color: NEON.green, fontFamily: "'IBM Plex Mono', monospace" }}>{r.received}</td>
-                        <td className="text-right" style={{ color: NEON.purple, fontFamily: "'IBM Plex Mono', monospace" }}>{r.total_sold}</td>
-                        <td className="text-right" style={{ color: NEON.yellow, fontFamily: "'IBM Plex Mono', monospace" }}>{r.in_stock}</td>
-                        <td><StatusBadge status={r.status} /></td>
+                    {inventory.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="text-center py-10 text-muted-foreground" style={{ fontFamily: "'Inter', sans-serif" }}>
+                          No inventory data loaded yet.
+                        </td>
                       </tr>
-                    ))}
+                    ) : (
+                      inventory.map((r, i) => {
+                        const sold = r.channel_sales.pr_store + r.channel_sales.web + r.channel_sales.madrid;
+                        const inStock = Math.max(0, r.received_qty - sold - r.seeded_qty - r.faulty_qty);
+                        return (
+                          <tr key={`${r.order_number}-${r.ref}-${r.color}`} className={i % 2 === 0 ? "" : "bg-muted/10"}>
+                            <td className="font-medium text-foreground">{r.product_name}</td>
+                            <td className="text-muted-foreground">{r.color}</td>
+                            <td className="text-right" style={{ color: NEON.blue, fontFamily: "'IBM Plex Mono', monospace" }}>{r.ordered_qty}</td>
+                            <td className="text-right" style={{ color: NEON.green, fontFamily: "'IBM Plex Mono', monospace" }}>{r.received_qty}</td>
+                            <td className="text-right" style={{ color: NEON.purple, fontFamily: "'IBM Plex Mono', monospace" }}>{sold}</td>
+                            <td className="text-right" style={{ color: NEON.yellow, fontFamily: "'IBM Plex Mono', monospace" }}>{inStock}</td>
+                            <td><StatusBadge kind="order" status={r.status} /></td>
+                          </tr>
+                        );
+                      })
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -321,13 +380,19 @@ export default function Dashboard() {
                   API Integrations
                 </div>
                 <div className="text-xs text-muted-foreground" style={{ fontFamily: "'Inter', sans-serif" }}>
-                  Connect POS, inventory, and e-commerce platforms. API keys are stored securely and never exposed.
+                  Connect POS, inventory, and e-commerce platforms. Real integrations land in the next phase.
                 </div>
               </div>
             </div>
 
+            <div className="rounded-lg px-4 py-3" style={{ background: "rgba(255,230,0,0.08)", border: "1px solid rgba(255,230,0,0.2)" }}>
+              <p className="text-xs" style={{ color: NEON.yellow, fontFamily: "'Inter', sans-serif" }}>
+                🚧 Integration layer under construction. Entering keys here has no effect yet — configuration requires the backend that ships in Prompt 2.
+              </p>
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              {apiIntegrations.map(api => (
+              {DEMO_API_INTEGRATIONS.map((api) => (
                 <div key={api.id} className="bg-card rounded-xl border border-border p-5 animate-fade-up group"
                   style={{ transition: "border-color 0.2s" }}>
                   <div className="flex items-start justify-between mb-3">
@@ -358,66 +423,24 @@ export default function Dashboard() {
                   </p>
 
                   <div className="space-y-2">
-                    <div className="text-xs text-muted-foreground mb-1" style={{ fontFamily: "'Inter', sans-serif" }}>API Key</div>
-                    <div className="flex gap-2">
-                      <input
-                        type="password"
-                        placeholder={api.apiKeyPlaceholder}
-                        className="flex-1 px-3 py-2 text-xs rounded-lg border border-border bg-background text-foreground focus:outline-none focus:border-current transition-colors"
-                        style={{ fontFamily: "'IBM Plex Mono', monospace", borderColor: "rgba(0,212,255,0.15)" }}
-                        readOnly
-                      />
-                      <button className="px-3 py-2 text-xs rounded-lg font-medium transition-all"
-                        style={{
-                          background: "rgba(0,212,255,0.1)",
-                          color: NEON.blue,
-                          border: "1px solid rgba(0,212,255,0.2)",
-                          fontFamily: "'Space Grotesk', sans-serif",
-                        }}
-                        onClick={() => {
-                          const toast = document.createElement("div");
-                          toast.textContent = `${api.name} integration — coming soon. Contact your admin to configure.`;
-                          toast.style.cssText = "position:fixed;bottom:24px;right:24px;background:#0D1220;color:#00D4FF;border:1px solid rgba(0,212,255,0.3);padding:12px 16px;border-radius:10px;font-size:12px;font-family:'IBM Plex Mono',monospace;z-index:9999;animation:fadeIn 0.2s ease";
-                          document.body.appendChild(toast);
-                          setTimeout(() => toast.remove(), 3000);
-                        }}>
-                        <RefreshCw size={12} />
-                      </button>
-                    </div>
+                    <button className="w-full px-3 py-2 text-xs rounded-lg font-medium transition-all flex items-center justify-center gap-1"
+                      style={{
+                        background: "rgba(0,212,255,0.1)",
+                        color: NEON.blue,
+                        border: "1px solid rgba(0,212,255,0.2)",
+                        fontFamily: "'Space Grotesk', sans-serif",
+                      }}
+                      onClick={() => toast(`${api.name} integration — coming in Prompt 2.`, { description: "Ask your admin to configure once the backend lands." })}>
+                      <RefreshCw size={12} /> Configure in Backend
+                    </button>
                     <a href={api.docsUrl} target="_blank" rel="noopener noreferrer"
-                      className="text-xs hover:underline"
+                      className="text-xs hover:underline block"
                       style={{ color: "rgba(0,212,255,0.5)", fontFamily: "'Inter', sans-serif" }}>
                       View API docs →
                     </a>
                   </div>
                 </div>
               ))}
-            </div>
-
-            <div className="bg-card rounded-xl border border-border p-5 animate-fade-up"
-              style={{ borderColor: "rgba(57,255,20,0.15)" }}>
-              <div className="flex items-center gap-3 mb-3">
-                <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: "rgba(57,255,20,0.1)" }}>
-                  <Zap size={16} style={{ color: NEON.green }} />
-                </div>
-                <div className="text-sm font-semibold text-foreground" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
-                  How integrations work
-                </div>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-muted-foreground" style={{ fontFamily: "'Inter', sans-serif", lineHeight: 1.7 }}>
-                <div>
-                  <div className="font-semibold mb-1" style={{ color: NEON.blue }}>1. Connect</div>
-                  Add your API key from your POS or inventory platform. Keys are encrypted and stored securely — never visible in the UI after saving.
-                </div>
-                <div>
-                  <div className="font-semibold mb-1" style={{ color: NEON.green }}>2. Sync</div>
-                  Once connected, sales, stock levels, and received shipments sync automatically every 15 minutes, updating all dashboard KPIs in real time.
-                </div>
-                <div>
-                  <div className="font-semibold mb-1" style={{ color: NEON.purple }}>3. Analyze</div>
-                  Channel breakdowns (PR Store, Web, Madrid) populate automatically, enabling sell-through, fill rate, and margin analysis without manual entry.
-                </div>
-              </div>
             </div>
           </>
         )}

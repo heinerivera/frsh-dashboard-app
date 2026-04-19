@@ -1,0 +1,186 @@
+# FRSH Dashboard Remediation Log
+
+Tracks changes made during Claude Code remediation sessions.
+
+**Context:** The hardcoded `data.ts` contains test/demo data imported from Excel.
+The production architecture (backend + ingestion) is being built in a separate phase.
+This log tracks the foundation/cleanup work done in Prompt 1.
+
+## Phase 0 — Baseline
+- [x] `pnpm install --frozen-lockfile` result: ✅ success (pnpm 10.4.1 activated via corepack; 8.7s)
+- [x] `pnpm exec tsc --noEmit` baseline: ✅ zero errors
+- [x] `pnpm run build` baseline: ✅ build succeeds; bundle ~920 KB (chunk-size warning noted, not blocking)
+  - Warning: `VITE_ANALYTICS_ENDPOINT` and `VITE_ANALYTICS_WEBSITE_ID` undefined in `index.html` — to address in Phase 6 with `.env.example`.
+- [x] `.gitignore` updated to include `.manus-logs/` alongside existing `.env` entries.
+
+## Phase 1 — Dead Code & Manus Cleanup
+- [x] Deleted unused pages/components: `client/src/pages/Home.tsx`, `client/src/components/Map.tsx`, `client/src/components/ManusDialog.tsx`.
+- [x] Deleted `client/public/__manus__/debug-collector.js` and removed the now-empty `__manus__` directory.
+- [x] `client/src/const.ts`: removed the unused `getLoginUrl()` helper; kept the `@shared/const` re-exports.
+- [x] `client/src/lib/data.ts`: removed the unused `channels` and `statusColors` exports (will be superseded in Phase 4).
+- [x] `vite.config.ts`: removed `jsxLocPlugin`, `vitePluginManusRuntime`, `vitePluginManusDebugCollector`, and all `.manus-logs/` log-writing machinery. Removed Manus hostnames from `allowedHosts`; kept `localhost` / `127.0.0.1`.
+- [x] `package.json` devDependencies trimmed: removed `@builder.io/vite-plugin-jsx-loc`, `vite-plugin-manus-runtime`, `@types/google.maps`, `add`, `pnpm`.
+- [x] `pnpm install` updated the lockfile cleanly (no broken peers).
+- [x] `pnpm exec tsc --noEmit` still passes with zero errors.
+- [x] `pnpm run build` still succeeds; the generated `index.html` dropped from ~368 KB to ~0.9 KB because the Manus debug collector is no longer injected.
+- [x] Remaining `manus.space` references are the hardcoded Shopify webhook URLs inside `client/src/pages/Shopify.tsx` — these are scheduled for removal in Phase 6.
+
+## Phase 2 — Shared Schemas & Types
+- [x] Created `shared/schemas/common.ts` — `BaseCurrency`, `CurrencyCode`, `DataSourceType`, `DataProvenance`, `ProductLifecycle`, `OrderStatus`, `InventoryHealth`, `Season`, `SalesChannel`.
+- [x] Created `shared/schemas/product.ts` — `Product` with `unit_cost_eur` (EUR at source) and `retail_price_usd` (USD at source). Margin is computed, not stored.
+- [x] Created `shared/schemas/sizeMatrix.ts` — `SizeRowInput` + `SizeRow` transform (adds a derived `total`). No cost/price fields here; those live on `Product`.
+- [x] Created `shared/schemas/inventory.ts` — `InventoryRow` with nested `channel_sales: { pr_store, web, madrid }` and no stored revenue/COGS/GP fields.
+- [x] Created `shared/schemas/shopify.ts` — `ShopifyOrderItem` + `ShopifyOrder` with a cross-field `.refine()` asserting `total == sum(items[].price)` within 1¢.
+- [x] Created `shared/schemas/index.ts` — barrel re-export of all schemas.
+- [x] `@shared/schemas` alias already resolves via `tsconfig.json` `paths` (no change needed).
+- [x] Verified via throwaway import file that `import { Product, ... } from "@shared/schemas"` compiles.
+- [x] `pnpm exec tsc --noEmit` and `pnpm run build` both still clean.
+
+## Phase 3 — DataSource Abstraction + Demo Layer
+Foundation files:
+- [x] `client/src/data/DataSource.ts` — `DataSource` interface + `DataSnapshot<T>` envelope (data + provenance + fetch time).
+- [x] `client/src/data/sources/DemoDataSource.ts` — demo implementation; in dev mode every read runs schemas through `.parse()` so bad seed data fails loudly during development rather than silently in production.
+- [x] `client/src/data/sources/demoData.ts` — one place for `DEMO_PRODUCTS` (25 SKUs, now covering refs 1–11 so seed stats work), `DEMO_SIZE_MATRIX` (23 rows, stripped of stored cost/retail/margin), `DEMO_INVENTORY` (23 rows with nested `channel_sales`), `DEMO_SHOPIFY_ORDERS` (21 orders; #54759 total fixed 183.98→183.97, #54761 259.97→259.98), `DEMO_ORCHESTRATOR_LOGS` (7 entries; the three duplicate "5 orders arrived" rows are now one), `DEMO_REVENUE_TREND`, `DEMO_API_INTEGRATIONS`. Added SKUs `FRSH-004-CAM`, `FRSH-005-WHT`, `FRSH-006-BLK` so previously-orphaned Shopify orders now map to real products.
+- [x] `client/src/data/index.ts` — active-source picker + `isDemoMode()` for the UI banner.
+- [x] `client/src/data/hooks.ts` — `useProducts`, `useSizeMatrix`, `useInventory`, `useShopifyOrders` — all return `{ data, provenance, loading, error }`.
+
+Computation and formatting:
+- [x] `client/src/lib/constants.ts` — `FRSH_LOGO_URL`, `NEON`, `categoryColors`, `APP_SETTINGS` (extracted from the old `data.ts`).
+- [x] `client/src/lib/currency.ts` — `DEFAULT_EUR_USD`, `formatUSD`, `formatEUR`, `formatPct`, `eurToUsd`, `usdToEur`.
+- [x] `client/src/lib/stats.ts` — pure `computeStats(products, sizeMatrix, inventory, { eurToUsd })` + `grossMarginPct(product, eurToUsd)`. Key correctness fixes vs the old `stats` object:
+  - Revenue now = retail × units actually sold (was always 0 because the old data stored pre-computed zeros).
+  - COGS for sold = unit_cost × units actually sold (not × ordered_qty — that's cost of goods *ordered*, reported separately as `totalCostUsd`).
+  - Currency is explicit: `totalCostUsd` and `totalRevenueUsd` always in USD; EUR unit costs multiplied by the FX rate.
+- [x] `client/src/lib/data.ts` — reduced to a thin shim re-exporting `FRSH_LOGO_URL`, `NEON`, `categoryColors`, `APP_SETTINGS`, and `DEFAULT_EUR_USD` as `eurToUsd` (legacy name) for the `Sidebar` and `SizePills` still importing from here.
+
+Page migrations (each page now reads via the hooks, memoizes derived tables, and formats currency/percent via `formatUSD`/`formatEUR`/`formatPct` instead of hardcoded `$`/`€`/`%`):
+- [x] `Dashboard.tsx` — KPIs recomputed via `computeStats`; icons switched to semantic `Euro`/`Percent`/`Palette`; fake pulsing "LIVE DATA" badge replaced with a provenance freshness pill (`Source: demo · just now`); Integrations tab now carries a "under construction" notice and a `toast()` call in place of the DOM-direct toast. `unitsByRef` chart is now computed by joining `sizeMatrix` rows to their product via `ref`.
+- [x] `Analytics.tsx` — uses `computeStats`; radar pulls `fillRate`/`sellThroughRate` from stats; scatter and REF cost charts join sizeMatrix × products for cost per REF.
+- [x] `Catalog.tsx` — margin is now computed via `grossMarginPct(product, DEFAULT_EUR_USD)` instead of a stored field; product.name no longer split on `" — REF N"` because schema names are clean.
+- [x] `Inventory.tsx` — KPIs via `computeStats`; table reads `r.channel_sales.{pr_store,web,madrid}`; in-stock = `max(0, received - sold - seeded - faulty)`; channel revenue card uses product.retail_price_usd via ref lookup; table footer now recomputes totals from the *filtered* view (old footer silently dropped the filter).
+- [x] `Orders.tsx` — sort/cost/retail lookups go through the product map; subtotals derived from filtered rows; currency formatted via helpers.
+- [x] `SizeMatrix.tsx` — unit/total cost derived per row from products; REF panel sums cost by joining to the product lookup; the size-totals strip now respects the active filter.
+- [x] `Shopify.tsx` — big one:
+  - Uses `useShopifyOrders()` + `useProducts()` rather than a hardcoded `MOCK_ORDERS`.
+  - Exported `calcOrderFinancials(order, products, fx)`: **fallback cost is now based on per-item price, not the whole order total** — the old code counted the order total once per line, so three-line orders triple-counted the fallback.
+  - Fallback cost AND mapped cost are both normalized to USD (the old code mixed EUR and USD, producing a visibly wrong gross profit).
+  - Returns `unmappedSkus` so future UX can surface unknown SKUs instead of silently absorbing them.
+  - Dollar-signed numbers in the Orders table and Daily Digest go through `formatUSD`/`formatPct`.
+  - Fixed the React fragment key warning: order rows and their expanded line-item row are wrapped in a single `<Fragment key={o.id}>`.
+
+UI + flow fixes:
+- [x] `App.tsx` — renders a "📁 DEMO MODE" banner at the top of the layout when the active source is not live.
+- [x] Dashboard header shows provenance (`Source: demo · just now`) instead of the meaningless pulsing "LIVE DATA" dot.
+
+Schema-drift guardrails:
+- [x] Dev-mode only, `DemoDataSource` runs every row through `Product.parse` / `SizeRow.parse` / `InventoryRow.parse` / `ShopifyOrder.parse`. Verified 25 products, 23 sizeRows, 23 inventory rows, 21 orders all pass.
+- [x] `computeStats` on the current demo data returns sensible baselines: 2260 units ordered, $42,917 COGS, $169,689 retail potential, 70% avg catalog margin, everything sold/revenue at 0 (demo rows are all "awaiting shipment").
+
+Verified: `pnpm exec tsc --noEmit` clean; `pnpm run build` clean.
+
+## Phase 4 — Status System Unification
+- [x] `StatusBadge` rewritten as a discriminated union (`kind: "order" | "lifecycle" | "inventory"`). Each kind has its own dedicated color map keyed to the schema enum, so an unknown status becomes a compile error instead of silently rendering a grey "—" fallback.
+- [x] `ORDER_COLORS` covers all 7 `OrderStatus` values (Awaiting Shipment, Ordered, In Production, In Transit, Delivered, Pending, Cancelled).
+- [x] `LIFECYCLE_COLORS` covers all 3 `ProductLifecycle` values, including the previously-unlabelled `Discontinued`.
+- [x] `INVENTORY_COLORS` added for future inventory-health badges (currently unused, wired for when `Reorder`/`Out of Stock` land).
+- [x] Call sites updated with the appropriate `kind` prop:
+  - `Catalog.tsx` → `kind="lifecycle"`
+  - `Dashboard.tsx` (orders/inventory tabs) → `kind="order"`
+  - `Inventory.tsx` → `kind="order"`
+  - `Orders.tsx` → `kind="order"`
+  - `SizeMatrix.tsx` (visual + table) → `kind="order"`
+- [x] Verified demo data status values map exactly to schema enum: inventory uses `Awaiting Shipment`; sizeMatrix uses `In Production`, `Ordered`, `Pending`, `Awaiting Shipment`. No emoji/prefix drift.
+- [x] Dropped the old stringly-typed theme-aware `STATUS_LIGHT`/`STATUS_DARK` maps — the new union uses the neon palette consistently across both themes, matching the Phase 3 redesign.
+- [x] `pnpm exec tsc --noEmit` and `pnpm run build` clean.
+
+## Phase 5 — ErrorBoundary & StrictMode
+- [x] `client/src/main.tsx` now wraps `<App/>` in both `React.StrictMode` and the existing `ErrorBoundary`. StrictMode will surface accidental effects and legacy lifecycle usage in dev.
+- [x] `ErrorBoundary` only renders the raw stack trace in dev (`import.meta.env.DEV`). In production it falls back to the friendly "An unexpected error occurred" card + reload button — no stack leak to end users.
+- [x] Verified tsc + build.
+
+## Phase 6 — Remove False UI Claims
+Most of the false-UI work landed alongside the Phase 3 refactor; this phase
+closes the remaining gaps.
+
+- [x] `Shopify.tsx` webhook URL — now derived as `${window.location.origin}/api/shopify/webhook` (both in the displayed code block and the copy-button handler). Phase 1 deletion of `.gitignore`-tracked manus URLs + Phase 3 rewrite already removed the hardcoded `manus.space` URL from both occurrences.
+- [x] `Shopify.tsx` connect flow — `handleConnect` no longer persists the access token to `localStorage`. Only `{ domain, connected, lastSync }` is stored; the token is cleared from state on successful submit. The demo notice above the form reads: "⚠️ Demo mode — this form stores nothing yet. Real Shopify sync lands in Prompt 2 once the backend is in place."
+- [x] `Dashboard.tsx` Integrations tab — API-key `<input readOnly>` removed entirely (along with the "stored securely and never exposed" lie). Each card now shows a single "Configure in Backend" button that fires a `toast()` explaining the feature lands in Prompt 2. A prominent banner above the grid reads: "🚧 Integration layer under construction. Entering keys here has no effect yet — configuration requires the backend that ships in Prompt 2."
+- [x] `Dashboard.tsx` DOM-direct toast replaced with `sonner`'s `toast()` (also satisfies Phase 8.6).
+- [x] Created `.env.example` at repo root with VITE_* frontend vars, server-only secrets (SESSION_SECRET, DATABASE_URL, SHOPIFY_*), and optional analytics vars.
+- [x] Created `README.md` at repo root with: setup steps (corepack enable, pnpm install, cp .env.example .env, pnpm dev), project layout, scripts table, data-model notes (explicit currency, computed margins, Shopify total reconciliation), and a "What Prompt 2 will add" section so future contributors understand the scope.
+- [x] Grep sweep across `client/`, `server/`, `shared/`: zero remaining references to `manus.space`, `butterfly-effect`, or `frshorder-nvw7`.
+
+## Phase 7 — Tests
+- [x] `vitest.config.ts` at repo root: `environment: "node"`, `globals: true`, with `@` and `@shared` aliases matching `tsconfig.json`. Using `node` instead of the prompt's suggested `jsdom` because none of this phase's tests need the DOM and `jsdom` isn't in dependencies (the prompt forbids adding deps without approval). Switching to jsdom + adding the dep is the right call once the first component test lands.
+- [x] `package.json` scripts gain `"test": "vitest run"` and `"test:watch": "vitest"`.
+- [x] `client/src/lib/stats.test.ts` — 10 assertions across 9 tests:
+  - empty-inventory/matrix/products → all zeros
+  - `fillRate = received / ordered`
+  - `totalSold` sums `channel_sales.{pr_store, web, madrid}`
+  - `totalRevenueUsd` uses units *sold*, not ordered
+  - `totalCostUsd` uses units *ordered* (cost of goods ordered)
+  - inventory rows with refs that don't parse to a product (e.g. `"5a"`) contribute to quantity totals but not to revenue/cost — matches the documented demo-data behavior
+  - `avgCatalogMarginPct` is an unweighted mean across products
+  - `grossMarginPct` handles zero retail, responds to FX
+- [x] `client/src/data/sources/DemoDataSource.test.ts` — 6 tests:
+  - source reports `isLive=false` and name `"Demo Mode"`
+  - `getProducts`/`getSizeMatrix`/`getInventory` rows all round-trip through their Zod schemas
+  - `getShopifyOrders` rows reconcile: `total ≈ sum(items[].price)` within 1¢
+  - every SKU referenced by a Shopify order exists in the product catalog (the Phase 3 fix for previously-orphaned SKUs)
+- [x] `client/src/pages/Shopify.calcOrderFinancials.test.ts` — 5 tests, including the crucial regression guard:
+  - mapped SKU → EUR cost × FX × qty
+  - qty multiplier applies correctly
+  - **unmapped SKU uses 35% of the LINE price, not the order total** — this is the fix for the old bug where a 3-line order with unknown SKUs inflated cost ~3× and produced negative gross profit. Test asserts `totalCostUsd == 105` (not 315) and `grossProfitUsd > 0`.
+  - mapped + unmapped in the same order: fx applies only to the mapped side
+  - `total=0` → `grossMarginPct=0` without throwing
+- [x] Results: **3 files, 21 tests, all passing** (`pnpm test`).
+- [x] `.github/workflows/ci.yml` — added a "Run tests" step between the TypeScript check and the build.
+
+## Phase 8 — Final Polish
+A slice of the Phase 8 sub-tasks were already handled during the Phase 3
+refactor (empty-state rows, filter-aware SizeMatrix totals, semantic KPI
+icons, sonner-ified Integrations toast). This phase closes three more.
+
+- [x] **8.1** — `client/src/lib/chartStyles.ts` extracted. `Dashboard.tsx` and `Analytics.tsx` now import `tooltipStyle` from there; `Shopify.tsx` still uses its own custom `<NeonTooltip>` component (intentionally distinct look).
+- [x] **8.5** — `Sidebar.tsx` no longer hardcodes "Heine / CFO · FRSH Co.". The name/role/initial come from `CURRENT_USER` in `@/lib/constants`, which reads optional `VITE_USER_NAME` / `VITE_USER_ROLE`. Defaults preserve the old display. `.env.example` updated accordingly.
+- [x] **8.7** — `client/index.html` adds a `<meta name="description">` and a `<link rel="icon">` pointing at the FRSH logo.
+
+## Prompt 1 Complete — Summary for handoff
+
+By the time this commit lands the FRSH dashboard has:
+
+**A clean, standalone build.** No Manus scaffolding, no dead pages/components, no `add`/`pnpm` stray devDeps. `pnpm install → pnpm dev` just works.
+
+**A swappable data layer.** `client/src/data/` holds a `DataSource` interface, a `DemoDataSource` that dev-validates every read against Zod schemas, and React hooks (`useProducts`, `useInventory`, `useSizeMatrix`, `useShopifyOrders`) that every page consumes. Prompt 2 adds an `ApiDataSource` by writing one file and swapping it in `data/index.ts`.
+
+**Explicit currency + correct calculations.** `unit_cost_eur` and `retail_price_usd` are the only stored money values. `computeStats(...)` and `grossMarginPct(...)` are pure functions threaded with an explicit FX rate. Shopify `calcOrderFinancials` now uses per-item fallback pricing (tested — the old per-order×lines bug is regression-guarded).
+
+**Honest UI.** "LIVE DATA" badge replaced with a provenance pill. "📁 DEMO MODE" banner visible on every page. Shopify connect form no longer persists the token. Integrations tab admits it's a waiting room for Prompt 2.
+
+**Type-safe, colorful status badges.** `StatusBadge` is a discriminated union — unknown statuses fail at compile time rather than rendering as grey fallbacks.
+
+**Safety net.** StrictMode + ErrorBoundary at the root (stack hidden in prod). 21 vitest tests covering `computeStats`, `DemoDataSource` schema round-trips, and the Shopify financials regression. CI runs tests between tsc and build.
+
+**What was intentionally *not* done in Prompt 1:**
+- No backend / no database / no auth — all still placeholders for Prompt 2.
+- No real Shopify OAuth or webhook handling — the schema, helper, and UI are ready; the server is not.
+- No XLSX/CSV upload ingestion.
+- No component tests. `vitest.config.ts` uses `environment: "node"` until `jsdom` can be added as a dep.
+
+### Final check (run these four)
+```bash
+pnpm install --frozen-lockfile   # ✅
+pnpm exec tsc --noEmit           # ✅
+pnpm test                        # ✅ 21 passing
+pnpm run build                   # ✅
+```
+
+### Confirm
+- [x] `REMEDIATION_LOG.md` complete
+- [x] `.env.example` and `README.md` exist
+- [x] "📁 DEMO MODE" banner visible in dev
+- [x] Fake "LIVE DATA" badge gone
+- [x] No references to `manus` / `butterfly-effect` / `frshorder-nvw7` in source
+- [x] `client/src/data/` contains `DataSource.ts`, `sources/DemoDataSource.ts`, `sources/demoData.ts`, `index.ts`, `hooks.ts`
+
+Prompt 1 is ready to merge. Prompt 2 can start from a clean foundation.
