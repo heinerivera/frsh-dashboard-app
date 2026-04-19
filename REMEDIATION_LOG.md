@@ -92,3 +92,8 @@ Verified: `pnpm exec tsc --noEmit` clean; `pnpm run build` clean.
 - [x] Verified demo data status values map exactly to schema enum: inventory uses `Awaiting Shipment`; sizeMatrix uses `In Production`, `Ordered`, `Pending`, `Awaiting Shipment`. No emoji/prefix drift.
 - [x] Dropped the old stringly-typed theme-aware `STATUS_LIGHT`/`STATUS_DARK` maps — the new union uses the neon palette consistently across both themes, matching the Phase 3 redesign.
 - [x] `pnpm exec tsc --noEmit` and `pnpm run build` clean.
+
+## Phase 5 — ErrorBoundary & StrictMode
+- [x] `client/src/main.tsx` now wraps `<App/>` in both `React.StrictMode` and the existing `ErrorBoundary`. StrictMode will surface accidental effects and legacy lifecycle usage in dev.
+- [x] `ErrorBoundary` only renders the raw stack trace in dev (`import.meta.env.DEV`). In production it falls back to the friendly "An unexpected error occurred" card + reload button — no stack leak to end users.
+- [x] Verified tsc + build.
