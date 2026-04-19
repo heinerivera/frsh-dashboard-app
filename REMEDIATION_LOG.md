@@ -184,3 +184,34 @@ pnpm run build                   # ✅
 - [x] `client/src/data/` contains `DataSource.ts`, `sources/DemoDataSource.ts`, `sources/demoData.ts`, `index.ts`, `hooks.ts`
 
 Prompt 1 is ready to merge. Prompt 2 can start from a clean foundation.
+
+---
+
+# PROMPT 2 — Backend & Ingestion Layer
+
+## Scope note
+Shipping Shopify integration first to meet the May 2026 Madrid opening.
+QuickBooks / Xero / Plaid adapters are deferred — stub dirs in place with
+TODO markers. Schema carries `location_id` / `entity_id` from day one so
+later sources plug in alongside Shopify without migrations.
+
+## Phase 9 — Database Foundation
+- [x] **ORM: Drizzle** (approved). Installed `drizzle-orm@0.45.2`, `postgres@3.4.9`, `drizzle-zod@0.8.3`, `drizzle-kit@0.31.10`.
+- [x] `server/db/schema.ts` — 14 tables. Key design decisions (all approved on top of the spec's template):
+  - `locations` seeded table (PR Store, Madrid, Web). Every business table with a physical footprint (`inventory`, `sales`) carries `location_id`. `financial_events` carries `entity_code` (legal entity, may span multiple locations).
+  - `sales` is the **canonical source-agnostic sales ledger** — Shopify orders flatten into line-level rows here. Manual retail daily-close forms also insert here. POS integrations plug in later with the same shape. Idempotency key: `unique(source, source_id, line_index)`.
+  - `shopify_orders_raw` + `shopify_order_items_raw` keep the raw Shopify payloads (source of truth / replay target). Routes read `sales`, not these.
+  - `financial_events` — stub in Phase 9, populated later (Shopify payouts, Plaid txns, QB/Xero GL). Idempotent on `(source, source_id)`.
+  - `inventory` keyed on `(sku, location_id)` — replaces the spec's `(order_number, ref, color)` composite, which was PO-line tracking, not on-hand stock.
+  - `purchase_orders` + `purchase_order_items` split out as their own lifecycle object, keeping the "Order 2121" concept separate from on-hand stock.
+  - `size_matrix`, `orchestrator_logs`, `ingestion_log`, `users`, `sessions` round out the schema.
+  - Every business row carries provenance columns (`source`, `source_id`, `source_ref`, `ingested_at`). Factory-pattern helper in schema avoids shared column-builder instances.
+- [x] `server/db/index.ts` — lazy `postgres.js` pool + `getDb()` accessor. App still boots in demo mode when `DATABASE_URL` is unset.
+- [x] `drizzle.config.ts` at repo root (dialect: postgresql, out: `server/db/migrations`).
+- [x] `package.json` scripts: `db:generate`, `db:migrate`, `db:studio`.
+- [x] `server/integrations/{shopify,quickbooks,plaid,xero}/` — directory stubs with READMEs marking plug-in points. Only `shopify/` will be populated in Phase 11a.
+- [x] `server/db/migrations/0000_black_lightspeed.sql` generated, 14 tables, 12 indexes, 9 foreign keys.
+- [x] Local Postgres via `docker run --name frsh-postgres -e POSTGRES_PASSWORD=dev -e POSTGRES_DB=frsh -p 5432:5432 -d postgres:16`.
+- [x] `pnpm db:migrate` applied cleanly against the container. Two NOTICE messages about Postgres truncating auto-generated 64+ char FK constraint names — cosmetic, Postgres handled it.
+- [x] `.env.example` updated with a working default `DATABASE_URL`. README gained a "Local Postgres" section + `db:*` script rows.
+- [x] `pnpm exec tsc --noEmit` clean. `pnpm test` still 21/21 passing. `pnpm run build` clean.

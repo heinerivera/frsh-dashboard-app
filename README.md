@@ -31,6 +31,32 @@ pnpm dev                  # http://localhost:3000
 You should see the "📁 DEMO MODE" banner at the top of every page — that's
 intentional. It disappears once a live `DataSource` is wired up.
 
+## Local Postgres (for Phase 9+ backend work)
+
+The backend uses Postgres via Drizzle ORM. For local dev, start a disposable
+container:
+
+```bash
+docker run --name frsh-pg \
+  -e POSTGRES_PASSWORD=dev \
+  -e POSTGRES_DB=frsh \
+  -p 5432:5432 \
+  -d postgres:16
+
+pnpm db:migrate          # applies all migrations
+pnpm db:studio           # optional — browse tables at https://local.drizzle.studio
+```
+
+To stop/remove:
+
+```bash
+docker stop frsh-pg && docker rm frsh-pg
+```
+
+The default `DATABASE_URL` in `.env.example` matches this container. If you
+run your own Postgres, update `DATABASE_URL` accordingly. The dashboard still
+boots in demo mode without a database — the API layer lands in Phase 10.
+
 ## Useful scripts
 
 | Script              | What it does                                       |
@@ -41,6 +67,9 @@ intentional. It disappears once a live `DataSource` is wired up.
 | `pnpm run check`    | `tsc --noEmit`                                     |
 | `pnpm test`         | Run unit tests (Vitest)                            |
 | `pnpm run format`   | Prettier write                                     |
+| `pnpm db:generate`  | Generate a new Drizzle migration from schema diff  |
+| `pnpm db:migrate`   | Apply pending migrations to `DATABASE_URL`         |
+| `pnpm db:studio`    | Open Drizzle Studio against `DATABASE_URL`         |
 
 ## Project layout
 
