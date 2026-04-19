@@ -35,3 +35,45 @@ This log tracks the foundation/cleanup work done in Prompt 1.
 - [x] `@shared/schemas` alias already resolves via `tsconfig.json` `paths` (no change needed).
 - [x] Verified via throwaway import file that `import { Product, ... } from "@shared/schemas"` compiles.
 - [x] `pnpm exec tsc --noEmit` and `pnpm run build` both still clean.
+
+## Phase 3 — DataSource Abstraction + Demo Layer
+Foundation files:
+- [x] `client/src/data/DataSource.ts` — `DataSource` interface + `DataSnapshot<T>` envelope (data + provenance + fetch time).
+- [x] `client/src/data/sources/DemoDataSource.ts` — demo implementation; in dev mode every read runs schemas through `.parse()` so bad seed data fails loudly during development rather than silently in production.
+- [x] `client/src/data/sources/demoData.ts` — one place for `DEMO_PRODUCTS` (25 SKUs, now covering refs 1–11 so seed stats work), `DEMO_SIZE_MATRIX` (23 rows, stripped of stored cost/retail/margin), `DEMO_INVENTORY` (23 rows with nested `channel_sales`), `DEMO_SHOPIFY_ORDERS` (21 orders; #54759 total fixed 183.98→183.97, #54761 259.97→259.98), `DEMO_ORCHESTRATOR_LOGS` (7 entries; the three duplicate "5 orders arrived" rows are now one), `DEMO_REVENUE_TREND`, `DEMO_API_INTEGRATIONS`. Added SKUs `FRSH-004-CAM`, `FRSH-005-WHT`, `FRSH-006-BLK` so previously-orphaned Shopify orders now map to real products.
+- [x] `client/src/data/index.ts` — active-source picker + `isDemoMode()` for the UI banner.
+- [x] `client/src/data/hooks.ts` — `useProducts`, `useSizeMatrix`, `useInventory`, `useShopifyOrders` — all return `{ data, provenance, loading, error }`.
+
+Computation and formatting:
+- [x] `client/src/lib/constants.ts` — `FRSH_LOGO_URL`, `NEON`, `categoryColors`, `APP_SETTINGS` (extracted from the old `data.ts`).
+- [x] `client/src/lib/currency.ts` — `DEFAULT_EUR_USD`, `formatUSD`, `formatEUR`, `formatPct`, `eurToUsd`, `usdToEur`.
+- [x] `client/src/lib/stats.ts` — pure `computeStats(products, sizeMatrix, inventory, { eurToUsd })` + `grossMarginPct(product, eurToUsd)`. Key correctness fixes vs the old `stats` object:
+  - Revenue now = retail × units actually sold (was always 0 because the old data stored pre-computed zeros).
+  - COGS for sold = unit_cost × units actually sold (not × ordered_qty — that's cost of goods *ordered*, reported separately as `totalCostUsd`).
+  - Currency is explicit: `totalCostUsd` and `totalRevenueUsd` always in USD; EUR unit costs multiplied by the FX rate.
+- [x] `client/src/lib/data.ts` — reduced to a thin shim re-exporting `FRSH_LOGO_URL`, `NEON`, `categoryColors`, `APP_SETTINGS`, and `DEFAULT_EUR_USD` as `eurToUsd` (legacy name) for the `Sidebar` and `SizePills` still importing from here.
+
+Page migrations (each page now reads via the hooks, memoizes derived tables, and formats currency/percent via `formatUSD`/`formatEUR`/`formatPct` instead of hardcoded `$`/`€`/`%`):
+- [x] `Dashboard.tsx` — KPIs recomputed via `computeStats`; icons switched to semantic `Euro`/`Percent`/`Palette`; fake pulsing "LIVE DATA" badge replaced with a provenance freshness pill (`Source: demo · just now`); Integrations tab now carries a "under construction" notice and a `toast()` call in place of the DOM-direct toast. `unitsByRef` chart is now computed by joining `sizeMatrix` rows to their product via `ref`.
+- [x] `Analytics.tsx` — uses `computeStats`; radar pulls `fillRate`/`sellThroughRate` from stats; scatter and REF cost charts join sizeMatrix × products for cost per REF.
+- [x] `Catalog.tsx` — margin is now computed via `grossMarginPct(product, DEFAULT_EUR_USD)` instead of a stored field; product.name no longer split on `" — REF N"` because schema names are clean.
+- [x] `Inventory.tsx` — KPIs via `computeStats`; table reads `r.channel_sales.{pr_store,web,madrid}`; in-stock = `max(0, received - sold - seeded - faulty)`; channel revenue card uses product.retail_price_usd via ref lookup; table footer now recomputes totals from the *filtered* view (old footer silently dropped the filter).
+- [x] `Orders.tsx` — sort/cost/retail lookups go through the product map; subtotals derived from filtered rows; currency formatted via helpers.
+- [x] `SizeMatrix.tsx` — unit/total cost derived per row from products; REF panel sums cost by joining to the product lookup; the size-totals strip now respects the active filter.
+- [x] `Shopify.tsx` — big one:
+  - Uses `useShopifyOrders()` + `useProducts()` rather than a hardcoded `MOCK_ORDERS`.
+  - Exported `calcOrderFinancials(order, products, fx)`: **fallback cost is now based on per-item price, not the whole order total** — the old code counted the order total once per line, so three-line orders triple-counted the fallback.
+  - Fallback cost AND mapped cost are both normalized to USD (the old code mixed EUR and USD, producing a visibly wrong gross profit).
+  - Returns `unmappedSkus` so future UX can surface unknown SKUs instead of silently absorbing them.
+  - Dollar-signed numbers in the Orders table and Daily Digest go through `formatUSD`/`formatPct`.
+  - Fixed the React fragment key warning: order rows and their expanded line-item row are wrapped in a single `<Fragment key={o.id}>`.
+
+UI + flow fixes:
+- [x] `App.tsx` — renders a "📁 DEMO MODE" banner at the top of the layout when the active source is not live.
+- [x] Dashboard header shows provenance (`Source: demo · just now`) instead of the meaningless pulsing "LIVE DATA" dot.
+
+Schema-drift guardrails:
+- [x] Dev-mode only, `DemoDataSource` runs every row through `Product.parse` / `SizeRow.parse` / `InventoryRow.parse` / `ShopifyOrder.parse`. Verified 25 products, 23 sizeRows, 23 inventory rows, 21 orders all pass.
+- [x] `computeStats` on the current demo data returns sensible baselines: 2260 units ordered, $42,917 COGS, $169,689 retail potential, 70% avg catalog margin, everything sold/revenue at 0 (demo rows are all "awaiting shipment").
+
+Verified: `pnpm exec tsc --noEmit` clean; `pnpm run build` clean.

@@ -1,133 +1,54 @@
 // Shopify Integration Page — Daily Digest Format
-// Matches OMI Management · LOSI AI Daily Digest FRSH
-// Shows: daily KPIs, fulfillment breakdown, per-order financials (unit cost, retail, GP, margin), Orchestrator log
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo, Fragment } from "react";
 import {
   ShoppingBag, RefreshCw, CheckCircle2, XCircle, ExternalLink,
   Eye, EyeOff, Zap, AlertTriangle, Bot, TrendingUp, DollarSign,
   Package, Copy, Check, Settings, ChevronDown, ChevronUp,
-  BarChart2, ShoppingCart, Box, ArrowUpRight, ArrowDownRight,
+  BarChart2, ShoppingCart,
 } from "lucide-react";
 import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid,
-  Tooltip, ResponsiveContainer, PieChart, Pie, Cell,
+  Tooltip, ResponsiveContainer, Cell,
 } from "recharts";
-import { NEON, products } from "@/lib/data";
 import { toast } from "sonner";
-
-// ─── PRODUCT COST LOOKUP (from FRSH catalog) ─────────────────────────────────
-const COST_MAP: Record<string, { unit_cost: number; retail: number; name: string }> = {};
-products.forEach(p => {
-  COST_MAP[p.sku] = { unit_cost: p.unit_cost, retail: p.retail_price, name: p.name.split(" — ")[0] };
-});
-
-// ─── MOCK ORDER DATA (matches digest format) ──────────────────────────────────
-interface ShopifyOrder {
-  id: string;
-  number: string;
-  customer: string;
-  date: string;
-  total: number;
-  status: "fulfilled" | "unfulfilled" | "refunded" | "cancelled";
-  payment: "paid" | "pending" | "refunded";
-  items: Array<{ sku: string; qty: number; price: number }>;
-  confirmed: boolean; // from Orchestrator log
-}
-
-const MOCK_ORDERS: ShopifyOrder[] = [
-  { id: "54759", number: "#54759", customer: "Carlos M.",   date: "Apr 16", total: 183.98, status: "fulfilled",   payment: "paid", confirmed: true,
-    items: [{ sku: "FRSH-003-OLV", qty: 1, price: 129.99 }, { sku: "FRSH-001-NVY", qty: 1, price: 34.99 }, { sku: "FRSH-001-GRY", qty: 1, price: 18.99 }] },
-  { id: "54758", number: "#54758", customer: "Sofia R.",    date: "Apr 16", total: 69.13,  status: "unfulfilled", payment: "paid", confirmed: true,
-    items: [{ sku: "FRSH-002-BLK", qty: 1, price: 44.99 }, { sku: "FRSH-001-NVY", qty: 1, price: 24.14 }] },
-  { id: "54760", number: "#54760", customer: "James T.",    date: "Apr 16", total: 60.21,  status: "unfulfilled", payment: "paid", confirmed: true,
-    items: [{ sku: "FRSH-004-CAM", qty: 1, price: 60.21 }] },
-  { id: "54761", number: "#54761", customer: "Ana L.",      date: "Apr 16", total: 259.97, status: "fulfilled",   payment: "paid", confirmed: false,
-    items: [{ sku: "FRSH-003-OLV", qty: 2, price: 259.98 }] },
-  { id: "54762", number: "#54762", customer: "Miguel A.",   date: "Apr 16", total: 44.99,  status: "fulfilled",   payment: "paid", confirmed: false,
-    items: [{ sku: "FRSH-002-GRY", qty: 1, price: 44.99 }] },
-  { id: "54763", number: "#54763", customer: "Elena V.",    date: "Apr 16", total: 174.98, status: "fulfilled",   payment: "paid", confirmed: false,
-    items: [{ sku: "FRSH-005-WHT", qty: 2, price: 174.98 }] },
-  { id: "54764", number: "#54764", customer: "David K.",    date: "Apr 17", total: 89.99,  status: "unfulfilled", payment: "paid", confirmed: false,
-    items: [{ sku: "FRSH-006-BLK", qty: 1, price: 89.99 }] },
-  { id: "54765", number: "#54765", customer: "Laura P.",    date: "Apr 17", total: 34.99,  status: "fulfilled",   payment: "paid", confirmed: false,
-    items: [{ sku: "FRSH-001-GRY", qty: 1, price: 34.99 }] },
-  { id: "54766", number: "#54766", customer: "Marcos S.",   date: "Apr 17", total: 129.99, status: "fulfilled",   payment: "paid", confirmed: false,
-    items: [{ sku: "FRSH-003-OLV", qty: 1, price: 129.99 }] },
-  { id: "54767", number: "#54767", customer: "Valentina R.",date: "Apr 17", total: 79.98,  status: "unfulfilled", payment: "paid", confirmed: false,
-    items: [{ sku: "FRSH-002-NVY", qty: 1, price: 44.99 }, { sku: "FRSH-001-NVY", qty: 1, price: 34.99 }] },
-  { id: "54768", number: "#54768", customer: "Pedro L.",    date: "Apr 17", total: 44.99,  status: "fulfilled",   payment: "paid", confirmed: false,
-    items: [{ sku: "FRSH-002-BLK", qty: 1, price: 44.99 }] },
-  { id: "54769", number: "#54769", customer: "Isabel M.",   date: "Apr 17", total: 69.98,  status: "unfulfilled", payment: "paid", confirmed: false,
-    items: [{ sku: "FRSH-001-NVY", qty: 2, price: 69.98 }] },
-  { id: "54770", number: "#54770", customer: "Rodrigo F.",  date: "Apr 17", total: 129.99, status: "fulfilled",   payment: "paid", confirmed: false,
-    items: [{ sku: "FRSH-003-OLV", qty: 1, price: 129.99 }] },
-  { id: "54771", number: "#54771", customer: "Carmen A.",   date: "Apr 17", total: 44.99,  status: "fulfilled",   payment: "paid", confirmed: false,
-    items: [{ sku: "FRSH-002-GRY", qty: 1, price: 44.99 }] },
-  { id: "54772", number: "#54772", customer: "Javier O.",   date: "Apr 17", total: 34.99,  status: "fulfilled",   payment: "paid", confirmed: false,
-    items: [{ sku: "FRSH-001-GRY", qty: 1, price: 34.99 }] },
-  { id: "54773", number: "#54773", customer: "Lucia P.",    date: "Apr 17", total: 79.99,  status: "unfulfilled", payment: "paid", confirmed: false,
-    items: [{ sku: "FRSH-004-CAM", qty: 1, price: 79.99 }] },
-  { id: "54774", number: "#54774", customer: "Tomás V.",    date: "Apr 17", total: 44.99,  status: "fulfilled",   payment: "paid", confirmed: false,
-    items: [{ sku: "FRSH-002-BLK", qty: 1, price: 44.99 }] },
-  { id: "54775", number: "#54775", customer: "Natalia C.",  date: "Apr 17", total: 129.99, status: "fulfilled",   payment: "paid", confirmed: false,
-    items: [{ sku: "FRSH-003-OLV", qty: 1, price: 129.99 }] },
-  { id: "54776", number: "#54776", customer: "Andrés M.",   date: "Apr 17", total: 34.99,  status: "unfulfilled", payment: "paid", confirmed: false,
-    items: [{ sku: "FRSH-001-NVY", qty: 1, price: 34.99 }] },
-  { id: "54777", number: "#54777", customer: "Gabriela S.", date: "Apr 17", total: 44.99,  status: "fulfilled",   payment: "paid", confirmed: false,
-    items: [{ sku: "FRSH-002-NVY", qty: 1, price: 44.99 }] },
-  { id: "54778", number: "#54778", customer: "Felipe R.",   date: "Apr 17", total: 129.99, status: "fulfilled",   payment: "paid", confirmed: false,
-    items: [{ sku: "FRSH-003-OLV", qty: 1, price: 129.99 }] },
-];
-
-// ─── ORCHESTRATOR LOG ─────────────────────────────────────────────────────────
-const ORCHESTRATOR_LOGS = [
-  { id: 1, agent: "FRSH-INVENTORY", severity: "medium", message: "Order #54759 — inventory deducted: FRSH-003-OLV ×1, FRSH-001-NVY ×1", time: "08:14" },
-  { id: 2, agent: "FRSH-INVENTORY", severity: "medium", message: "Order #54758 — unfulfilled: no pick instruction sent", time: "08:15" },
-  { id: 3, agent: "FRSH-INVENTORY", severity: "medium", message: "Order #54760 — unfulfilled: FRSH-004-CAM stock check pending", time: "08:15" },
-  { id: 4, agent: "FRSH-SALES",     severity: "info",   message: "Daily revenue confirmed: $313.32 from 3 Orchestrator-verified orders", time: "08:20" },
-  { id: 5, agent: "FRSH-INVENTORY", severity: "medium", message: "5 orders arrived without specific item content — manual review required", time: "08:22" },
-  { id: 6, agent: "FRSH-INVENTORY", severity: "medium", message: "5 orders arrived without specific item content — manual review required", time: "08:22" },
-  { id: 7, agent: "FRSH-INVENTORY", severity: "medium", message: "5 orders arrived without specific item content — manual review required", time: "08:22" },
-  { id: 8, agent: "FRSH-INVENTORY", severity: "info",   message: "Inventory sync completed — 6 SKUs updated", time: "08:30" },
-  { id: 9, agent: "FRSH-INVENTORY", severity: "info",   message: "Daily digest generated and dispatched via email", time: "08:35" },
-];
-
-// ─── REVENUE TREND (last 14 days) ─────────────────────────────────────────────
-const REVENUE_TREND = [
-  { date: "Apr 3",  revenue: 1240, orders: 8  },
-  { date: "Apr 4",  revenue: 890,  orders: 6  },
-  { date: "Apr 5",  revenue: 2100, orders: 14 },
-  { date: "Apr 6",  revenue: 1750, orders: 11 },
-  { date: "Apr 7",  revenue: 3200, orders: 21 },
-  { date: "Apr 8",  revenue: 2800, orders: 18 },
-  { date: "Apr 9",  revenue: 1600, orders: 10 },
-  { date: "Apr 10", revenue: 2400, orders: 15 },
-  { date: "Apr 11", revenue: 3100, orders: 20 },
-  { date: "Apr 12", revenue: 2750, orders: 17 },
-  { date: "Apr 13", revenue: 1900, orders: 12 },
-  { date: "Apr 14", revenue: 4200, orders: 28 },
-  { date: "Apr 15", revenue: 3800, orders: 25 },
-  { date: "Apr 16-17", revenue: 313.32, orders: 21 },
-];
+import type { Product, ShopifyOrder } from "@shared/schemas";
+import { useProducts, useShopifyOrders } from "@/data/hooks";
+import { DEMO_ORCHESTRATOR_LOGS, DEMO_REVENUE_TREND } from "@/data/sources/demoData";
+import { NEON } from "@/lib/constants";
+import { DEFAULT_EUR_USD, formatUSD, formatPct } from "@/lib/currency";
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
-function calcOrderFinancials(order: ShopifyOrder) {
-  let totalCost = 0;
-  let totalRetail = 0;
-  order.items.forEach(item => {
-    const prod = COST_MAP[item.sku];
+export interface OrderFinancials {
+  totalCostUsd: number;
+  grossProfitUsd: number;
+  grossMarginPct: number;
+  unmappedSkus: string[];
+}
+
+export function calcOrderFinancials(
+  order: ShopifyOrder,
+  products: Product[],
+  fx: number = DEFAULT_EUR_USD
+): OrderFinancials {
+  const productBySku = new Map(products.map((p) => [p.sku, p]));
+  let totalCostUsd = 0;
+  const unmappedSkus: string[] = [];
+
+  order.items.forEach((item) => {
+    const prod = productBySku.get(item.sku);
     if (prod) {
-      totalCost   += prod.unit_cost * item.qty;
-      totalRetail += prod.retail    * item.qty;
+      totalCostUsd += prod.unit_cost_eur * fx * item.qty;
     } else {
-      totalCost   += order.total * 0.35; // fallback 35% cost estimate
-      totalRetail += order.total;
+      // Fallback: derive cost from THIS item's price, not the order total.
+      totalCostUsd += item.price * 0.35 * item.qty;
+      unmappedSkus.push(item.sku);
     }
   });
-  const grossProfit  = order.total - totalCost;
-  const grossMargin  = order.total > 0 ? (grossProfit / order.total) * 100 : 0;
-  return { totalCost, totalRetail, grossProfit, grossMargin };
+
+  const grossProfitUsd = order.total - totalCostUsd;
+  const grossMarginPct = order.total > 0 ? (grossProfitUsd / order.total) * 100 : 0;
+  return { totalCostUsd, grossProfitUsd, grossMarginPct, unmappedSkus };
 }
 
 function StatusPill({ status }: { status: string }) {
@@ -159,7 +80,7 @@ function NeonTooltip({ active, payload, label }: { active?: boolean; payload?: A
       <div className="font-semibold mb-1" style={{ color: "rgba(240,244,255,0.7)" }}>{label}</div>
       {payload.map((p, i) => (
         <div key={i} style={{ color: p.color }}>
-          {p.name}: {p.name === "revenue" ? `$${p.value.toLocaleString()}` : p.value}
+          {p.name}: {p.name === "revenue" ? formatUSD(p.value) : p.value}
         </div>
       ))}
     </div>
@@ -168,6 +89,15 @@ function NeonTooltip({ active, payload, label }: { active?: boolean; payload?: A
 
 // ─── MAIN COMPONENT ───────────────────────────────────────────────────────────
 export default function Shopify() {
+  const { data: products } = useProducts();
+  const { data: orders } = useShopifyOrders();
+
+  const productBySku = useMemo(() => new Map(products.map((p) => [p.sku, p])), [products]);
+  const webhookUrl =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/api/shopify/webhook`
+      : "/api/shopify/webhook";
+
   const [tab, setTab] = useState<"digest" | "orders" | "analytics" | "settings">("digest");
   const [connected, setConnected] = useState(false);
   const [connecting, setConnecting] = useState(false);
@@ -187,7 +117,6 @@ export default function Shopify() {
       try {
         const cfg = JSON.parse(saved);
         setStoreDomain(cfg.domain || "");
-        setAccessToken(cfg.token || "");
         setConnected(cfg.connected || false);
         setLastSync(cfg.lastSync || null);
       } catch {}
@@ -201,13 +130,16 @@ export default function Shopify() {
     }
     setConnecting(true);
     setTimeout(() => {
-      const cfg = { domain: storeDomain.trim(), token: accessToken.trim(), connected: true, lastSync: new Date().toISOString() };
+      // DEMO: we never persist the access token — there's no backend to use it
+      // yet. We keep only the domain and a "connected" flag for UI continuity.
+      const cfg = { domain: storeDomain.trim(), connected: true, lastSync: new Date().toISOString() };
       localStorage.setItem("frsh_shopify_config", JSON.stringify(cfg));
       setConnected(true);
       setLastSync(cfg.lastSync);
+      setAccessToken("");
       setConnecting(false);
-      toast.success("Shopify store connected successfully!");
-    }, 1800);
+      toast.success("Shopify connection simulated — no data was actually sent.");
+    }, 1200);
   }, [storeDomain, accessToken]);
 
   const handleDisconnect = () => {
@@ -226,42 +158,49 @@ export default function Shopify() {
       setLastSync(now);
       const saved = localStorage.getItem("frsh_shopify_config");
       if (saved) {
-        try { const cfg = JSON.parse(saved); cfg.lastSync = now; localStorage.setItem("frsh_shopify_config", JSON.stringify(cfg)); } catch {}
+        try {
+          const cfg = JSON.parse(saved);
+          cfg.lastSync = now;
+          localStorage.setItem("frsh_shopify_config", JSON.stringify(cfg));
+        } catch {}
       }
       setSyncing(false);
-      toast.success("Data synced from Shopify.");
-    }, 2000);
+      toast.success("Demo data refreshed.");
+    }, 900);
   };
 
   // Derived stats
-  const totalOrders    = MOCK_ORDERS.length;
-  const fulfilled      = MOCK_ORDERS.filter(o => o.status === "fulfilled").length;
-  const unfulfilled    = MOCK_ORDERS.filter(o => o.status === "unfulfilled").length;
-  const confirmedRevenue = MOCK_ORDERS.filter(o => o.confirmed).reduce((s, o) => s + o.total, 0);
-  const totalRevenue   = MOCK_ORDERS.reduce((s, o) => s + o.total, 0);
-  const fulfillRate    = Math.round((fulfilled / totalOrders) * 100);
+  const totalOrders = orders.length;
+  const fulfilled = orders.filter((o) => o.status === "fulfilled").length;
+  const unfulfilled = orders.filter((o) => o.status === "unfulfilled").length;
+  const confirmedRevenue = orders.filter((o) => o.confirmed).reduce((s, o) => s + o.total, 0);
+  const totalRevenue = orders.reduce((s, o) => s + o.total, 0);
+  const fulfillRate = totalOrders > 0 ? Math.round((fulfilled / totalOrders) * 100) : 0;
 
-  // All-order financials
-  const allFinancials  = MOCK_ORDERS.map(o => ({ ...o, ...calcOrderFinancials(o) }));
-  const totalCOGS      = allFinancials.reduce((s, o) => s + o.totalCost, 0);
-  const totalGP        = allFinancials.reduce((s, o) => s + o.grossProfit, 0);
-  const avgMargin      = totalRevenue > 0 ? (totalGP / totalRevenue) * 100 : 0;
+  const allFinancials = useMemo(
+    () => orders.map((o) => ({ ...o, ...calcOrderFinancials(o, products) })),
+    [orders, products]
+  );
+  const totalCOGS = allFinancials.reduce((s, o) => s + o.totalCostUsd, 0);
+  const totalGP = allFinancials.reduce((s, o) => s + o.grossProfitUsd, 0);
+  const avgMargin = totalRevenue > 0 ? (totalGP / totalRevenue) * 100 : 0;
 
-  const filteredOrders = orderFilter === "all" ? allFinancials
-    : allFinancials.filter(o => o.status === orderFilter);
+  const filteredOrders =
+    orderFilter === "all" ? allFinancials : allFinancials.filter((o) => o.status === orderFilter);
 
-  const orchestratorLogs = showOrchestratorAll ? ORCHESTRATOR_LOGS : ORCHESTRATOR_LOGS.slice(0, 5);
-  const criticalCount  = ORCHESTRATOR_LOGS.filter(l => l.severity === "critical").length;
-  const mediumCount    = ORCHESTRATOR_LOGS.filter(l => l.severity === "medium").length;
-  const agentCounts    = ORCHESTRATOR_LOGS.reduce<Record<string, number>>((acc, l) => {
-    acc[l.agent] = (acc[l.agent] || 0) + 1; return acc;
+  const orchestratorLogs = showOrchestratorAll ? DEMO_ORCHESTRATOR_LOGS : DEMO_ORCHESTRATOR_LOGS.slice(0, 5);
+  const criticalCount = DEMO_ORCHESTRATOR_LOGS.filter((l) => l.severity === "critical").length;
+  const mediumCount = DEMO_ORCHESTRATOR_LOGS.filter((l) => l.severity === "medium").length;
+  const agentCounts = DEMO_ORCHESTRATOR_LOGS.reduce<Record<string, number>>((acc, l) => {
+    acc[l.agent] = (acc[l.agent] || 0) + 1;
+    return acc;
   }, {});
 
   const TABS = [
-    { id: "digest",    label: "Daily Digest",  icon: Bot        },
+    { id: "digest",    label: "Daily Digest",  icon: Bot },
     { id: "orders",    label: "Orders",        icon: ShoppingCart },
-    { id: "analytics", label: "Analytics",     icon: BarChart2  },
-    { id: "settings",  label: "Settings",      icon: Settings   },
+    { id: "analytics", label: "Analytics",     icon: BarChart2 },
+    { id: "settings",  label: "Settings",      icon: Settings },
   ] as const;
 
   return (
@@ -282,7 +221,7 @@ export default function Shopify() {
                 {connected ? (
                   <span className="flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full"
                     style={{ background: "rgba(57,255,20,0.12)", color: NEON.green, border: "1px solid rgba(57,255,20,0.2)" }}>
-                    <CheckCircle2 size={10} /> Connected
+                    <CheckCircle2 size={10} /> Connected (demo)
                   </span>
                 ) : (
                   <span className="flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full"
@@ -353,6 +292,14 @@ export default function Shopify() {
                   </p>
                 </div>
               </div>
+
+              <div className="rounded-lg px-4 py-3 mb-5"
+                style={{ background: "rgba(255,230,0,0.08)", border: "1px solid rgba(255,230,0,0.2)" }}>
+                <p className="text-xs" style={{ color: NEON.yellow, fontFamily: "'Inter', sans-serif" }}>
+                  ⚠️ Demo mode — this form stores nothing yet. Real Shopify sync lands in Prompt 2 once the backend is in place.
+                </p>
+              </div>
+
               <div className="space-y-4">
                 <div>
                   <label className="block text-xs font-semibold mb-1.5 uppercase tracking-wider"
@@ -361,7 +308,7 @@ export default function Shopify() {
                     style={{ border: "1px solid rgba(0,212,255,0.2)", background: "#060A12" }}>
                     <span className="px-3 py-2.5 text-sm border-r"
                       style={{ color: "rgba(240,244,255,0.3)", borderColor: "rgba(0,212,255,0.1)", fontFamily: "'IBM Plex Mono', monospace" }}>https://</span>
-                    <input value={storeDomain} onChange={e => setStoreDomain(e.target.value)}
+                    <input value={storeDomain} onChange={(e) => setStoreDomain(e.target.value)}
                       placeholder="your-store.myshopify.com"
                       className="flex-1 px-3 py-2.5 text-sm bg-transparent focus:outline-none"
                       style={{ color: "#F0F4FF", fontFamily: "'IBM Plex Mono', monospace" }} />
@@ -372,7 +319,7 @@ export default function Shopify() {
                     style={{ color: "rgba(240,244,255,0.5)", fontFamily: "'IBM Plex Mono', monospace" }}>Admin API Access Token</label>
                   <div className="flex items-center rounded-lg overflow-hidden"
                     style={{ border: "1px solid rgba(0,212,255,0.2)", background: "#060A12" }}>
-                    <input value={accessToken} onChange={e => setAccessToken(e.target.value)}
+                    <input value={accessToken} onChange={(e) => setAccessToken(e.target.value)}
                       type={showToken ? "text" : "password"} placeholder="shpat_xxxxxxxxxxxxxxxxxxxx"
                       className="flex-1 px-3 py-2.5 text-sm bg-transparent focus:outline-none"
                       style={{ color: "#F0F4FF", fontFamily: "'IBM Plex Mono', monospace" }} />
@@ -382,14 +329,14 @@ export default function Shopify() {
                     </button>
                   </div>
                   <p className="text-xs mt-1.5" style={{ color: "rgba(240,244,255,0.3)", fontFamily: "'Inter', sans-serif" }}>
-                    Shopify Admin → Settings → Apps → Develop apps → Create app → Configure Admin API scopes (read_orders, read_products, read_inventory)
+                    Token is never stored in this demo. Shopify Admin → Settings → Apps → Develop apps for when the backend is ready.
                   </p>
                 </div>
                 <button onClick={handleConnect} disabled={connecting}
                   className="w-full py-3 rounded-xl font-semibold text-sm transition-all flex items-center justify-center gap-2"
                   style={{ background: connecting ? "rgba(150,191,72,0.2)" : "#96BF48", color: connecting ? "#96BF48" : "#000",
                     fontFamily: "'Space Grotesk', sans-serif", boxShadow: connecting ? "none" : "0 0 20px rgba(150,191,72,0.3)" }}>
-                  {connecting ? <><RefreshCw size={15} className="animate-spin" /> Connecting…</> : <><Zap size={15} /> Connect Shopify</>}
+                  {connecting ? <><RefreshCw size={15} className="animate-spin" /> Connecting…</> : <><Zap size={15} /> Connect Shopify (demo)</>}
                 </button>
               </div>
             </div>
@@ -425,12 +372,12 @@ export default function Shopify() {
             {/* KPI Row */}
             <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-6 gap-3">
               {[
-                { label: "Total Orders",      value: totalOrders.toString(),          color: NEON.blue,   icon: ShoppingCart, sub: "Apr 16–17" },
-                { label: "Fulfilled",          value: `${fulfilled} ✅`,               color: NEON.green,  icon: CheckCircle2, sub: `${fulfillRate}% rate` },
-                { label: "Unfulfilled",        value: `${unfulfilled} ⚠️`,             color: NEON.yellow, icon: AlertTriangle, sub: "Paid · at risk" },
-                { label: "Confirmed Revenue",  value: `$${confirmedRevenue.toFixed(2)}`,color: NEON.green, icon: DollarSign,   sub: "3 verified orders" },
-                { label: "Total COGS",         value: `$${totalCOGS.toFixed(2)}`,      color: NEON.orange, icon: Package,      sub: "at unit cost" },
-                { label: "Avg Gross Margin",   value: `${avgMargin.toFixed(1)}%`,      color: NEON.purple, icon: TrendingUp,   sub: "across all orders" },
+                { label: "Total Orders",      value: totalOrders.toString(),             color: NEON.blue,   icon: ShoppingCart,  sub: "Apr 16–17" },
+                { label: "Fulfilled",         value: `${fulfilled} ✅`,                  color: NEON.green,  icon: CheckCircle2,  sub: `${fulfillRate}% rate` },
+                { label: "Unfulfilled",       value: `${unfulfilled} ⚠️`,                color: NEON.yellow, icon: AlertTriangle, sub: "Paid · at risk" },
+                { label: "Confirmed Revenue", value: formatUSD(confirmedRevenue, true),  color: NEON.green,  icon: DollarSign,    sub: "verified orders" },
+                { label: "Total COGS",        value: formatUSD(totalCOGS, true),         color: NEON.orange, icon: Package,       sub: "at unit cost" },
+                { label: "Avg Gross Margin",  value: formatPct(avgMargin),               color: NEON.purple, icon: TrendingUp,    sub: "across all orders" },
               ].map(({ label, value, color, icon: Icon, sub }) => (
                 <div key={label} className="rounded-xl p-4 flex flex-col gap-1.5"
                   style={{ background: "#0D1220", border: "1px solid rgba(255,255,255,0.06)" }}>
@@ -448,16 +395,14 @@ export default function Shopify() {
 
             {/* Fulfillment Breakdown + Confirmed Revenue */}
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-              {/* Fulfillment Breakdown */}
-              <div className="rounded-xl p-5"
-                style={{ background: "#0D1220", border: "1px solid rgba(255,255,255,0.06)" }}>
+              <div className="rounded-xl p-5" style={{ background: "#0D1220", border: "1px solid rgba(255,255,255,0.06)" }}>
                 <h3 className="text-sm font-bold mb-4 flex items-center gap-2"
                   style={{ color: "#F0F4FF", fontFamily: "'Space Grotesk', sans-serif" }}>
                   <ShoppingBag size={15} style={{ color: "#96BF48" }} /> Fulfillment Breakdown
                 </h3>
                 <div className="space-y-3">
                   {[
-                    { label: "Fulfilled (PAID)", count: fulfilled, pct: fulfillRate, color: NEON.green },
+                    { label: "Fulfilled (PAID)",   count: fulfilled,   pct: fulfillRate,       color: NEON.green },
                     { label: "Unfulfilled (PAID)", count: unfulfilled, pct: 100 - fulfillRate, color: NEON.yellow },
                   ].map(({ label, count, pct, color }) => (
                     <div key={label}>
@@ -482,16 +427,14 @@ export default function Shopify() {
                 </div>
               </div>
 
-              {/* Confirmed Revenue */}
-              <div className="rounded-xl p-5"
-                style={{ background: "#0D1220", border: "1px solid rgba(255,255,255,0.06)" }}>
+              <div className="rounded-xl p-5" style={{ background: "#0D1220", border: "1px solid rgba(255,255,255,0.06)" }}>
                 <h3 className="text-sm font-bold mb-4 flex items-center gap-2"
                   style={{ color: "#F0F4FF", fontFamily: "'Space Grotesk', sans-serif" }}>
                   <DollarSign size={15} style={{ color: NEON.green }} /> Revenue — Orchestrator Confirmed
                 </h3>
                 <div className="space-y-2 mb-4">
-                  {MOCK_ORDERS.filter(o => o.confirmed).map((o, i) => {
-                    const fin = calcOrderFinancials(o);
+                  {orders.filter((o) => o.confirmed).map((o, i) => {
+                    const fin = calcOrderFinancials(o, products);
                     return (
                       <div key={o.id} className="flex items-center justify-between py-2"
                         style={{ borderBottom: "1px solid rgba(255,255,255,0.04)" }}>
@@ -500,8 +443,10 @@ export default function Shopify() {
                           <span className="text-xs font-semibold" style={{ color: "#F0F4FF", fontFamily: "'IBM Plex Mono', monospace" }}>Order {o.number}</span>
                         </div>
                         <div className="flex items-center gap-3">
-                          <span className="text-xs font-bold" style={{ color: NEON.green, fontFamily: "'IBM Plex Mono', monospace" }}>${o.total.toFixed(2)}</span>
-                          <span className="text-[10px]" style={{ color: NEON.yellow, fontFamily: "'IBM Plex Mono', monospace" }}>GP: ${fin.grossProfit.toFixed(2)} ({fin.grossMargin.toFixed(1)}%)</span>
+                          <span className="text-xs font-bold" style={{ color: NEON.green, fontFamily: "'IBM Plex Mono', monospace" }}>{formatUSD(o.total, true)}</span>
+                          <span className="text-[10px]" style={{ color: NEON.yellow, fontFamily: "'IBM Plex Mono', monospace" }}>
+                            GP: {formatUSD(fin.grossProfitUsd, true)} ({formatPct(fin.grossMarginPct)})
+                          </span>
                           <StatusPill status={o.status} />
                         </div>
                       </div>
@@ -514,7 +459,7 @@ export default function Shopify() {
                     Confirmed minimum revenue:
                   </span>
                   <span className="text-base font-bold" style={{ color: NEON.green, fontFamily: "'Space Grotesk', sans-serif", textShadow: `0 0 12px ${NEON.green}50` }}>
-                    ${confirmedRevenue.toFixed(2)}
+                    {formatUSD(confirmedRevenue, true)}
                   </span>
                 </div>
                 <p className="text-[11px] mt-2" style={{ color: "rgba(240,244,255,0.3)", fontFamily: "'Inter', sans-serif" }}>
@@ -542,12 +487,11 @@ export default function Shopify() {
                   </span>
                   <span className="text-[11px] px-2 py-0.5 rounded"
                     style={{ background: "rgba(0,212,255,0.08)", color: NEON.blue, fontFamily: "'IBM Plex Mono', monospace" }}>
-                    {ORCHESTRATOR_LOGS.length} Logs
+                    {DEMO_ORCHESTRATOR_LOGS.length} Logs
                   </span>
                 </div>
               </div>
 
-              {/* Agent activations */}
               <div className="flex gap-3 mb-4 flex-wrap">
                 {Object.entries(agentCounts).map(([agent, count]) => (
                   <span key={agent} className="text-[11px] px-2 py-1 rounded"
@@ -557,9 +501,8 @@ export default function Shopify() {
                 ))}
               </div>
 
-              {/* Log entries */}
               <div className="space-y-2">
-                {orchestratorLogs.map(log => (
+                {orchestratorLogs.map((log) => (
                   <div key={log.id} className="flex items-start gap-3 py-2 px-3 rounded-lg"
                     style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.04)" }}>
                     <SeverityDot sev={log.severity} />
@@ -573,11 +516,11 @@ export default function Shopify() {
                   </div>
                 ))}
               </div>
-              {ORCHESTRATOR_LOGS.length > 5 && (
+              {DEMO_ORCHESTRATOR_LOGS.length > 5 && (
                 <button onClick={() => setShowOrchestratorAll(!showOrchestratorAll)}
                   className="mt-3 flex items-center gap-1 text-xs"
                   style={{ color: NEON.blue, fontFamily: "'Inter', sans-serif" }}>
-                  {showOrchestratorAll ? <><ChevronUp size={12} /> Show less</> : <><ChevronDown size={12} /> Show all {ORCHESTRATOR_LOGS.length} logs</>}
+                  {showOrchestratorAll ? <><ChevronUp size={12} /> Show less</> : <><ChevronDown size={12} /> Show all {DEMO_ORCHESTRATOR_LOGS.length} logs</>}
                 </button>
               )}
             </div>
@@ -587,13 +530,12 @@ export default function Shopify() {
         {/* ── ORDERS TAB — with full financials ── */}
         {connected && tab === "orders" && (
           <div className="space-y-4">
-            {/* Summary financials strip */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {[
-                { label: "Total Revenue",   value: `$${totalRevenue.toFixed(2)}`,  color: NEON.green  },
-                { label: "Total COGS",      value: `$${totalCOGS.toFixed(2)}`,     color: NEON.orange },
-                { label: "Gross Profit",    value: `$${totalGP.toFixed(2)}`,       color: NEON.blue   },
-                { label: "Avg Gross Margin",value: `${avgMargin.toFixed(1)}%`,     color: NEON.purple },
+                { label: "Total Revenue",    value: formatUSD(totalRevenue, true), color: NEON.green  },
+                { label: "Total COGS",       value: formatUSD(totalCOGS, true),    color: NEON.orange },
+                { label: "Gross Profit",     value: formatUSD(totalGP, true),      color: NEON.blue   },
+                { label: "Avg Gross Margin", value: formatPct(avgMargin),          color: NEON.purple },
               ].map(({ label, value, color }) => (
                 <div key={label} className="rounded-xl px-4 py-3 flex items-center justify-between"
                   style={{ background: "#0D1220", border: "1px solid rgba(255,255,255,0.06)" }}>
@@ -603,9 +545,8 @@ export default function Shopify() {
               ))}
             </div>
 
-            {/* Filter */}
             <div className="flex items-center gap-2 flex-wrap">
-              {(["all", "fulfilled", "unfulfilled"] as const).map(f => (
+              {(["all", "fulfilled", "unfulfilled"] as const).map((f) => (
                 <button key={f} onClick={() => setOrderFilter(f)}
                   className="px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition-all"
                   style={{
@@ -614,19 +555,18 @@ export default function Shopify() {
                     border: orderFilter === f ? "1px solid rgba(0,212,255,0.2)" : "1px solid rgba(255,255,255,0.06)",
                     fontFamily: "'Inter', sans-serif",
                   }}>
-                  {f === "all" ? `All (${MOCK_ORDERS.length})` : f === "fulfilled" ? `Fulfilled (${fulfilled})` : `Unfulfilled (${unfulfilled})`}
+                  {f === "all" ? `All (${orders.length})` : f === "fulfilled" ? `Fulfilled (${fulfilled})` : `Unfulfilled (${unfulfilled})`}
                 </button>
               ))}
             </div>
 
-            {/* Orders table with financials */}
             <div className="rounded-xl overflow-hidden"
               style={{ background: "#0D1220", border: "1px solid rgba(255,255,255,0.06)" }}>
               <div className="overflow-x-auto">
                 <table className="w-full">
                   <thead>
                     <tr style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
-                      {["Order", "Customer", "Date", "Status", "Retail $", "Unit Cost €", "Gross Profit", "Gross Margin", ""].map(h => (
+                      {["Order", "Customer", "Date", "Status", "Retail $", "Unit Cost $", "Gross Profit", "Gross Margin", ""].map((h) => (
                         <th key={h} className="text-left px-4 py-3 text-xs font-semibold uppercase tracking-wider whitespace-nowrap"
                           style={{ color: "rgba(240,244,255,0.35)", fontFamily: "'IBM Plex Mono', monospace" }}>
                           {h}
@@ -635,12 +575,19 @@ export default function Shopify() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredOrders.map((o, i) => {
+                    {filteredOrders.length === 0 && (
+                      <tr>
+                        <td colSpan={9} className="text-center py-10" style={{ color: "rgba(240,244,255,0.35)", fontFamily: "'Inter', sans-serif" }}>
+                          No orders match this filter.
+                        </td>
+                      </tr>
+                    )}
+                    {filteredOrders.map((o) => {
                       const isExpanded = expandedOrder === o.id;
-                      const marginColor = o.grossMargin >= 60 ? NEON.green : o.grossMargin >= 40 ? NEON.yellow : NEON.pink;
+                      const marginColor = o.grossMarginPct >= 60 ? NEON.green : o.grossMarginPct >= 40 ? NEON.yellow : NEON.pink;
                       return (
-                        <>
-                          <tr key={o.id}
+                        <Fragment key={o.id}>
+                          <tr
                             style={{ borderBottom: "1px solid rgba(255,255,255,0.04)", cursor: "pointer" }}
                             className="transition-colors hover:bg-white/[0.02]"
                             onClick={() => setExpandedOrder(isExpanded ? null : o.id)}>
@@ -651,16 +598,16 @@ export default function Shopify() {
                             <td className="px-4 py-3 text-xs font-medium" style={{ color: "#F0F4FF", fontFamily: "'Inter', sans-serif" }}>{o.customer}</td>
                             <td className="px-4 py-3 text-xs" style={{ color: "rgba(240,244,255,0.4)", fontFamily: "'IBM Plex Mono', monospace" }}>{o.date}</td>
                             <td className="px-4 py-3"><StatusPill status={o.status} /></td>
-                            <td className="px-4 py-3 text-xs font-bold" style={{ color: NEON.green, fontFamily: "'IBM Plex Mono', monospace" }}>${o.total.toFixed(2)}</td>
-                            <td className="px-4 py-3 text-xs font-semibold" style={{ color: NEON.orange, fontFamily: "'IBM Plex Mono', monospace" }}>€{o.totalCost.toFixed(2)}</td>
-                            <td className="px-4 py-3 text-xs font-bold" style={{ color: NEON.blue, fontFamily: "'IBM Plex Mono', monospace" }}>${o.grossProfit.toFixed(2)}</td>
+                            <td className="px-4 py-3 text-xs font-bold" style={{ color: NEON.green, fontFamily: "'IBM Plex Mono', monospace" }}>{formatUSD(o.total, true)}</td>
+                            <td className="px-4 py-3 text-xs font-semibold" style={{ color: NEON.orange, fontFamily: "'IBM Plex Mono', monospace" }}>{formatUSD(o.totalCostUsd, true)}</td>
+                            <td className="px-4 py-3 text-xs font-bold" style={{ color: NEON.blue, fontFamily: "'IBM Plex Mono', monospace" }}>{formatUSD(o.grossProfitUsd, true)}</td>
                             <td className="px-4 py-3">
                               <div className="flex items-center gap-2">
                                 <div className="w-16 h-1.5 rounded-full" style={{ background: "rgba(255,255,255,0.06)" }}>
-                                  <div className="h-full rounded-full" style={{ width: `${Math.min(o.grossMargin, 100)}%`, background: marginColor }} />
+                                  <div className="h-full rounded-full" style={{ width: `${Math.min(o.grossMarginPct, 100)}%`, background: marginColor }} />
                                 </div>
                                 <span className="text-xs font-bold" style={{ color: marginColor, fontFamily: "'IBM Plex Mono', monospace" }}>
-                                  {o.grossMargin.toFixed(1)}%
+                                  {formatPct(o.grossMarginPct)}
                                 </span>
                               </div>
                             </td>
@@ -669,17 +616,17 @@ export default function Shopify() {
                             </td>
                           </tr>
                           {isExpanded && (
-                            <tr key={`${o.id}-expanded`} style={{ background: "rgba(0,212,255,0.03)" }}>
+                            <tr style={{ background: "rgba(0,212,255,0.03)" }}>
                               <td colSpan={9} className="px-6 py-3">
                                 <div className="text-xs font-semibold mb-2" style={{ color: "rgba(240,244,255,0.5)", fontFamily: "'IBM Plex Mono', monospace" }}>
                                   LINE ITEMS
                                 </div>
                                 <div className="space-y-1.5">
                                   {o.items.map((item, j) => {
-                                    const prod = COST_MAP[item.sku];
-                                    const itemCost = prod ? prod.unit_cost * item.qty : 0;
-                                    const itemGP   = item.price - itemCost;
-                                    const itemMgn  = item.price > 0 ? (itemGP / item.price) * 100 : 0;
+                                    const prod = productBySku.get(item.sku);
+                                    const itemCostUsd = prod ? prod.unit_cost_eur * DEFAULT_EUR_USD * item.qty : item.price * 0.35 * item.qty;
+                                    const itemGP = item.price - itemCostUsd;
+                                    const itemMgn = item.price > 0 ? (itemGP / item.price) * 100 : 0;
                                     return (
                                       <div key={j} className="flex items-center gap-4 py-1.5 px-3 rounded"
                                         style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.04)" }}>
@@ -687,11 +634,11 @@ export default function Shopify() {
                                         <span className="text-[11px] flex-1" style={{ color: "rgba(240,244,255,0.6)", fontFamily: "'Inter', sans-serif" }}>
                                           {prod?.name ?? item.sku} ×{item.qty}
                                         </span>
-                                        <span className="text-[11px]" style={{ color: NEON.green, fontFamily: "'IBM Plex Mono', monospace" }}>Retail: ${item.price.toFixed(2)}</span>
-                                        <span className="text-[11px]" style={{ color: NEON.orange, fontFamily: "'IBM Plex Mono', monospace" }}>Cost: €{itemCost.toFixed(2)}</span>
-                                        <span className="text-[11px]" style={{ color: NEON.blue, fontFamily: "'IBM Plex Mono', monospace" }}>GP: ${itemGP.toFixed(2)}</span>
+                                        <span className="text-[11px]" style={{ color: NEON.green, fontFamily: "'IBM Plex Mono', monospace" }}>Retail: {formatUSD(item.price, true)}</span>
+                                        <span className="text-[11px]" style={{ color: NEON.orange, fontFamily: "'IBM Plex Mono', monospace" }}>Cost: {formatUSD(itemCostUsd, true)}</span>
+                                        <span className="text-[11px]" style={{ color: NEON.blue, fontFamily: "'IBM Plex Mono', monospace" }}>GP: {formatUSD(itemGP, true)}</span>
                                         <span className="text-[11px] font-bold" style={{ color: itemMgn >= 60 ? NEON.green : NEON.yellow, fontFamily: "'IBM Plex Mono', monospace" }}>
-                                          {itemMgn.toFixed(1)}%
+                                          {formatPct(itemMgn)}
                                         </span>
                                       </div>
                                     );
@@ -700,7 +647,7 @@ export default function Shopify() {
                               </td>
                             </tr>
                           )}
-                        </>
+                        </Fragment>
                       );
                     })}
                   </tbody>
@@ -719,7 +666,7 @@ export default function Shopify() {
                 Revenue & Orders — Last 14 Days
               </h3>
               <ResponsiveContainer width="100%" height={240}>
-                <AreaChart data={REVENUE_TREND} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
+                <AreaChart data={DEMO_REVENUE_TREND} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
                   <defs>
                     <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%"  stopColor={NEON.green} stopOpacity={0.3} />
@@ -740,7 +687,6 @@ export default function Shopify() {
               </ResponsiveContainer>
             </div>
 
-            {/* Margin distribution */}
             <div className="rounded-xl p-5"
               style={{ background: "#0D1220", border: "1px solid rgba(255,255,255,0.06)" }}>
               <h3 className="text-sm font-semibold mb-4" style={{ color: "#F0F4FF", fontFamily: "'Space Grotesk', sans-serif" }}>
@@ -751,11 +697,11 @@ export default function Shopify() {
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
                   <XAxis dataKey="number" tick={{ fill: "rgba(240,244,255,0.3)", fontSize: 9, fontFamily: "'IBM Plex Mono', monospace" }} axisLine={false} tickLine={false} />
                   <YAxis tick={{ fill: "rgba(240,244,255,0.3)", fontSize: 10, fontFamily: "'IBM Plex Mono', monospace" }} axisLine={false} tickLine={false} unit="%" />
-                  <Tooltip formatter={(v: number) => `${v.toFixed(1)}%`}
+                  <Tooltip formatter={(v: number) => formatPct(v)}
                     contentStyle={{ background: "#0D1220", border: "1px solid rgba(0,212,255,0.2)", borderRadius: 8, fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }} />
-                  <Bar dataKey="grossMargin" name="Gross Margin" radius={[3, 3, 0, 0]}>
+                  <Bar dataKey="grossMarginPct" name="Gross Margin" radius={[3, 3, 0, 0]}>
                     {allFinancials.slice(0, 12).map((o, i) => (
-                      <Cell key={i} fill={o.grossMargin >= 60 ? NEON.green : o.grossMargin >= 40 ? NEON.yellow : NEON.pink} />
+                      <Cell key={i} fill={o.grossMarginPct >= 60 ? NEON.green : o.grossMarginPct >= 40 ? NEON.yellow : NEON.pink} />
                     ))}
                   </Bar>
                 </BarChart>
@@ -776,7 +722,7 @@ export default function Shopify() {
               <div className="space-y-3">
                 {[
                   { label: "Store Domain", value: storeDomain, color: NEON.blue },
-                  { label: "Access Token", value: "••••••••••••••••", color: "rgba(240,244,255,0.4)" },
+                  { label: "Access Token", value: "— not stored in demo —", color: "rgba(240,244,255,0.4)" },
                   { label: "Last Synced",  value: lastSync ? new Date(lastSync).toLocaleString() : "Never", color: NEON.green },
                 ].map(({ label, value, color }) => (
                   <div key={label} className="flex items-center justify-between py-2"
@@ -792,14 +738,19 @@ export default function Shopify() {
               style={{ background: "#0D1220", border: "1px solid rgba(255,255,255,0.06)" }}>
               <h3 className="text-sm font-semibold mb-1" style={{ color: "#F0F4FF", fontFamily: "'Space Grotesk', sans-serif" }}>Webhook Endpoint</h3>
               <p className="text-xs mb-3" style={{ color: "rgba(240,244,255,0.35)", fontFamily: "'Inter', sans-serif" }}>
-                Add this URL in Shopify → Settings → Notifications → Webhooks for real-time order events.
+                Add this URL in Shopify → Settings → Notifications → Webhooks for real-time order events (once the backend is live).
               </p>
               <div className="flex items-center gap-2 p-3 rounded-lg"
                 style={{ background: "#060A12", border: "1px solid rgba(0,212,255,0.15)" }}>
                 <code className="flex-1 text-xs truncate" style={{ color: NEON.blue, fontFamily: "'IBM Plex Mono', monospace" }}>
-                  https://frshorder-nvw7pdkq.manus.space/api/shopify/webhook
+                  {webhookUrl}
                 </code>
-                <button onClick={() => { navigator.clipboard.writeText("https://frshorder-nvw7pdkq.manus.space/api/shopify/webhook"); setCopied(true); setTimeout(() => setCopied(false), 2000); toast.success("Copied!"); }}
+                <button onClick={() => {
+                  navigator.clipboard.writeText(webhookUrl);
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 2000);
+                  toast.success("Copied!");
+                }}
                   className="flex items-center gap-1 px-2 py-1 rounded text-xs"
                   style={{ background: "rgba(0,212,255,0.1)", color: NEON.blue, fontFamily: "'IBM Plex Mono', monospace" }}>
                   {copied ? <Check size={12} /> : <Copy size={12} />} {copied ? "Copied!" : "Copy"}
