@@ -201,7 +201,7 @@ export default function SizeMatrix() {
                               <SizePills xs={row.xs} s={row.s} m={row.m} l={row.l} xl={row.xl} xxl={row.xxl} total={row.total} />
                             </div>
                             <div className="flex items-center gap-3 flex-shrink-0">
-                              {row.status && <StatusBadge status={row.status} size="sm" />}
+                              {row.status && <StatusBadge kind="order" status={row.status} size="sm" />}
                               <span className="text-xs text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{row.ship_date || "—"}</span>
                               {unitCost !== null && (
                                 <span className="text-xs font-medium" style={{ color: NEON.yellow, fontFamily: "'IBM Plex Mono', monospace" }}>
@@ -251,7 +251,7 @@ export default function SizeMatrix() {
                         <td className="text-right font-bold" style={{ color: NEON.blue, fontFamily: "'IBM Plex Mono', monospace" }}>{row.total}</td>
                         <td className="text-right text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{unitCost !== null ? formatEUR(unitCost) : "—"}</td>
                         <td className="text-right font-medium" style={{ color: NEON.yellow, fontFamily: "'IBM Plex Mono', monospace" }}>{totalCost !== null ? formatEUR(totalCost, false) : "—"}</td>
-                        <td>{row.status ? <StatusBadge status={row.status} size="sm" /> : "—"}</td>
+                        <td>{row.status ? <StatusBadge kind="order" status={row.status} size="sm" /> : "—"}</td>
                         <td className="text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>{row.ship_date || "—"}</td>
                       </tr>
                     );

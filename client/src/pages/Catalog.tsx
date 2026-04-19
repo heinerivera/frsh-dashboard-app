@@ -172,7 +172,7 @@ export default function Catalog() {
                         </span>
                       </td>
                       <td className="text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>{p.launch_date}</td>
-                      <td><StatusBadge status={p.lifecycle} /></td>
+                      <td><StatusBadge kind="lifecycle" status={p.lifecycle} /></td>
                       <td className="text-muted-foreground text-xs italic">{p.notes}</td>
                     </tr>
                   );

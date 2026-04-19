@@ -162,7 +162,7 @@ export default function Inventory() {
                       <td className="text-right" style={{ color: NEON.orange, fontFamily: "'IBM Plex Mono', monospace" }}>{r.seeded_qty}</td>
                       <td className="text-right" style={{ color: NEON.pink, fontFamily: "'IBM Plex Mono', monospace" }}>{r.faulty_qty}</td>
                       <td className="text-right font-bold" style={{ color: NEON.yellow, fontFamily: "'IBM Plex Mono', monospace" }}>{inStock}</td>
-                      <td><StatusBadge status={r.status} /></td>
+                      <td><StatusBadge kind="order" status={r.status} /></td>
                     </tr>
                   );
                 })}

@@ -187,7 +187,7 @@ export default function Orders() {
                       <td className="text-right font-medium" style={{ color: NEON.blue, fontFamily: "'IBM Plex Mono', monospace" }}>
                         {p ? formatUSD(retailPotentialUsd) : "—"}
                       </td>
-                      <td><StatusBadge status={r.status} /></td>
+                      <td><StatusBadge kind="order" status={r.status} /></td>
                       <td className="text-muted-foreground text-xs" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>
                         {r.ship_date || "—"}
                       </td>

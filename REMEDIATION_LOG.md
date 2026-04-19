@@ -77,3 +77,18 @@ Schema-drift guardrails:
 - [x] `computeStats` on the current demo data returns sensible baselines: 2260 units ordered, $42,917 COGS, $169,689 retail potential, 70% avg catalog margin, everything sold/revenue at 0 (demo rows are all "awaiting shipment").
 
 Verified: `pnpm exec tsc --noEmit` clean; `pnpm run build` clean.
+
+## Phase 4 — Status System Unification
+- [x] `StatusBadge` rewritten as a discriminated union (`kind: "order" | "lifecycle" | "inventory"`). Each kind has its own dedicated color map keyed to the schema enum, so an unknown status becomes a compile error instead of silently rendering a grey "—" fallback.
+- [x] `ORDER_COLORS` covers all 7 `OrderStatus` values (Awaiting Shipment, Ordered, In Production, In Transit, Delivered, Pending, Cancelled).
+- [x] `LIFECYCLE_COLORS` covers all 3 `ProductLifecycle` values, including the previously-unlabelled `Discontinued`.
+- [x] `INVENTORY_COLORS` added for future inventory-health badges (currently unused, wired for when `Reorder`/`Out of Stock` land).
+- [x] Call sites updated with the appropriate `kind` prop:
+  - `Catalog.tsx` → `kind="lifecycle"`
+  - `Dashboard.tsx` (orders/inventory tabs) → `kind="order"`
+  - `Inventory.tsx` → `kind="order"`
+  - `Orders.tsx` → `kind="order"`
+  - `SizeMatrix.tsx` (visual + table) → `kind="order"`
+- [x] Verified demo data status values map exactly to schema enum: inventory uses `Awaiting Shipment`; sizeMatrix uses `In Production`, `Ordered`, `Pending`, `Awaiting Shipment`. No emoji/prefix drift.
+- [x] Dropped the old stringly-typed theme-aware `STATUS_LIGHT`/`STATUS_DARK` maps — the new union uses the neon palette consistently across both themes, matching the Phase 3 redesign.
+- [x] `pnpm exec tsc --noEmit` and `pnpm run build` clean.

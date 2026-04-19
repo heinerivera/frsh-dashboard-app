@@ -292,7 +292,7 @@ export default function Dashboard() {
                           <td className="text-right font-bold" style={{ color: NEON.green, fontFamily: "'IBM Plex Mono', monospace" }}>{r.ordered_qty}</td>
                           <td className="text-right text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{p ? formatEUR(p.unit_cost_eur) : "—"}</td>
                           <td className="text-right text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{p ? formatUSD(p.retail_price_usd, true) : "—"}</td>
-                          <td><StatusBadge status={r.status} /></td>
+                          <td><StatusBadge kind="order" status={r.status} /></td>
                         </tr>
                       );
                     })
@@ -362,7 +362,7 @@ export default function Dashboard() {
                             <td className="text-right" style={{ color: NEON.green, fontFamily: "'IBM Plex Mono', monospace" }}>{r.received_qty}</td>
                             <td className="text-right" style={{ color: NEON.purple, fontFamily: "'IBM Plex Mono', monospace" }}>{sold}</td>
                             <td className="text-right" style={{ color: NEON.yellow, fontFamily: "'IBM Plex Mono', monospace" }}>{inStock}</td>
-                            <td><StatusBadge status={r.status} /></td>
+                            <td><StatusBadge kind="order" status={r.status} /></td>
                           </tr>
                         );
                       })
