@@ -135,3 +135,52 @@ closes the remaining gaps.
   - `total=0` → `grossMarginPct=0` without throwing
 - [x] Results: **3 files, 21 tests, all passing** (`pnpm test`).
 - [x] `.github/workflows/ci.yml` — added a "Run tests" step between the TypeScript check and the build.
+
+## Phase 8 — Final Polish
+A slice of the Phase 8 sub-tasks were already handled during the Phase 3
+refactor (empty-state rows, filter-aware SizeMatrix totals, semantic KPI
+icons, sonner-ified Integrations toast). This phase closes three more.
+
+- [x] **8.1** — `client/src/lib/chartStyles.ts` extracted. `Dashboard.tsx` and `Analytics.tsx` now import `tooltipStyle` from there; `Shopify.tsx` still uses its own custom `<NeonTooltip>` component (intentionally distinct look).
+- [x] **8.5** — `Sidebar.tsx` no longer hardcodes "Heine / CFO · FRSH Co.". The name/role/initial come from `CURRENT_USER` in `@/lib/constants`, which reads optional `VITE_USER_NAME` / `VITE_USER_ROLE`. Defaults preserve the old display. `.env.example` updated accordingly.
+- [x] **8.7** — `client/index.html` adds a `<meta name="description">` and a `<link rel="icon">` pointing at the FRSH logo.
+
+## Prompt 1 Complete — Summary for handoff
+
+By the time this commit lands the FRSH dashboard has:
+
+**A clean, standalone build.** No Manus scaffolding, no dead pages/components, no `add`/`pnpm` stray devDeps. `pnpm install → pnpm dev` just works.
+
+**A swappable data layer.** `client/src/data/` holds a `DataSource` interface, a `DemoDataSource` that dev-validates every read against Zod schemas, and React hooks (`useProducts`, `useInventory`, `useSizeMatrix`, `useShopifyOrders`) that every page consumes. Prompt 2 adds an `ApiDataSource` by writing one file and swapping it in `data/index.ts`.
+
+**Explicit currency + correct calculations.** `unit_cost_eur` and `retail_price_usd` are the only stored money values. `computeStats(...)` and `grossMarginPct(...)` are pure functions threaded with an explicit FX rate. Shopify `calcOrderFinancials` now uses per-item fallback pricing (tested — the old per-order×lines bug is regression-guarded).
+
+**Honest UI.** "LIVE DATA" badge replaced with a provenance pill. "📁 DEMO MODE" banner visible on every page. Shopify connect form no longer persists the token. Integrations tab admits it's a waiting room for Prompt 2.
+
+**Type-safe, colorful status badges.** `StatusBadge` is a discriminated union — unknown statuses fail at compile time rather than rendering as grey fallbacks.
+
+**Safety net.** StrictMode + ErrorBoundary at the root (stack hidden in prod). 21 vitest tests covering `computeStats`, `DemoDataSource` schema round-trips, and the Shopify financials regression. CI runs tests between tsc and build.
+
+**What was intentionally *not* done in Prompt 1:**
+- No backend / no database / no auth — all still placeholders for Prompt 2.
+- No real Shopify OAuth or webhook handling — the schema, helper, and UI are ready; the server is not.
+- No XLSX/CSV upload ingestion.
+- No component tests. `vitest.config.ts` uses `environment: "node"` until `jsdom` can be added as a dep.
+
+### Final check (run these four)
+```bash
+pnpm install --frozen-lockfile   # ✅
+pnpm exec tsc --noEmit           # ✅
+pnpm test                        # ✅ 21 passing
+pnpm run build                   # ✅
+```
+
+### Confirm
+- [x] `REMEDIATION_LOG.md` complete
+- [x] `.env.example` and `README.md` exist
+- [x] "📁 DEMO MODE" banner visible in dev
+- [x] Fake "LIVE DATA" badge gone
+- [x] No references to `manus` / `butterfly-effect` / `frshorder-nvw7` in source
+- [x] `client/src/data/` contains `DataSource.ts`, `sources/DemoDataSource.ts`, `sources/demoData.ts`, `index.ts`, `hooks.ts`
+
+Prompt 1 is ready to merge. Prompt 2 can start from a clean foundation.

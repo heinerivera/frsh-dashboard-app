@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useTheme } from "@/contexts/ThemeContext";
 import { FRSH_LOGO_URL, NEON } from "@/lib/data";
+import { CURRENT_USER } from "@/lib/constants";
 
 const navItems = [
   { path: "/",          label: "Dashboard",       icon: LayoutDashboard },
@@ -142,12 +143,12 @@ export default function Sidebar() {
           <div className="flex items-center gap-2 pt-3">
             <div className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold"
               style={{ background: NEON.blue, color: "#000", fontFamily: "'Space Grotesk', sans-serif" }}>
-              H
+              {CURRENT_USER.initial}
             </div>
             {!collapsed && (
               <div className="flex-1 overflow-hidden">
-                <div className="text-xs font-medium truncate" style={{ color: "rgba(240,244,255,0.7)", fontFamily: "'Inter', sans-serif" }}>Heine</div>
-                <div className="text-[10px] truncate" style={{ color: "rgba(240,244,255,0.3)", fontFamily: "'IBM Plex Mono', monospace" }}>CFO · FRSH Co.</div>
+                <div className="text-xs font-medium truncate" style={{ color: "rgba(240,244,255,0.7)", fontFamily: "'Inter', sans-serif" }}>{CURRENT_USER.name}</div>
+                <div className="text-[10px] truncate" style={{ color: "rgba(240,244,255,0.3)", fontFamily: "'IBM Plex Mono', monospace" }}>{CURRENT_USER.role}</div>
               </div>
             )}
           </div>

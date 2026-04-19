@@ -22,3 +22,11 @@ export const APP_SETTINGS = {
   orderNumbers: [2120, 2121],
   season: "2026 — SS26 / FW26",
 } as const;
+
+// Current-user display for the sidebar. When auth lands in Prompt 2 this
+// will come from the session; until then it's configurable via env.
+export const CURRENT_USER = {
+  name: import.meta.env.VITE_USER_NAME || "Heine",
+  role: import.meta.env.VITE_USER_ROLE || "CFO · FRSH Co.",
+  initial: (import.meta.env.VITE_USER_NAME || "Heine").slice(0, 1).toUpperCase(),
+} as const;

@@ -11,16 +11,10 @@ import { DEMO_API_INTEGRATIONS } from "@/data/sources/demoData";
 import { NEON, FRSH_LOGO_URL, categoryColors } from "@/lib/constants";
 import { DEFAULT_EUR_USD, formatEUR, formatUSD, formatPct } from "@/lib/currency";
 import { computeStats, grossMarginPct } from "@/lib/stats";
+import { tooltipStyle } from "@/lib/chartStyles";
 import StatusBadge from "@/components/StatusBadge";
 
 const PIE_COLORS = [NEON.blue, NEON.green, NEON.pink, NEON.yellow, NEON.purple, NEON.orange];
-
-const tooltipStyle = {
-  fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, borderRadius: 8,
-  border: "1px solid rgba(0,212,255,0.2)",
-  background: "#0D1220",
-  color: "#F0F4FF",
-};
 
 function freshnessLabel(iso: string | undefined): string {
   if (!iso) return "never";
