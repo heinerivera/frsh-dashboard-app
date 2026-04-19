@@ -4,7 +4,7 @@ import { AlertTriangle, CheckCircle, XCircle, TrendingDown, Package } from "luci
 import { useInventory, useProducts, useSizeMatrix } from "@/data/hooks";
 import { NEON } from "@/lib/constants";
 import { DEFAULT_EUR_USD, formatUSD } from "@/lib/currency";
-import { computeStats } from "@/lib/stats";
+import { computeStats } from "@shared/stats";
 import StatusBadge from "@/components/StatusBadge";
 
 export default function Inventory() {

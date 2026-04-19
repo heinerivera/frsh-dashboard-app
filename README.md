@@ -81,18 +81,19 @@ client/src/
 ├── data/
 │   ├── DataSource.ts      # interface every source implements
 │   ├── hooks.ts           # useProducts / useInventory / useShopifyOrders / useSizeMatrix
-│   ├── index.ts           # active-source picker (demo today; real sources later)
+│   ├── index.ts           # active-source picker (demo or API based on VITE_API_URL)
 │   └── sources/
 │       ├── DemoDataSource.ts  # dev-mode schema-validated demo source
-│       └── demoData.ts        # all hardcoded seed data
+│       └── ApiDataSource.ts   # REST backend source
 ├── lib/
 │   ├── constants.ts       # NEON palette, logo URL, APP_SETTINGS
 │   ├── currency.ts        # formatUSD/EUR, FX rate, formatPct
-│   ├── stats.ts           # computeStats() — pure function of data
 │   └── utils.ts
 └── pages/                 # one file per top-level route
 shared/
 ├── const.ts
+├── demoData.ts            # hardcoded seed data (used by demo source AND db:seed)
+├── stats.ts               # computeStats() — pure function of data, used client + server
 └── schemas/               # Zod schemas (Product, SizeRow, InventoryRow, ShopifyOrder, DataProvenance)
 server/
 └── index.ts               # minimal Express entry (placeholder for Prompt 2)
@@ -119,4 +120,4 @@ server/
 
 Keep additions terse. If you find demo data that doesn't round-trip through
 the Zod schemas, `DemoDataSource` will throw in dev — fix the data in
-`client/src/data/sources/demoData.ts`, not the schema.
+`shared/demoData.ts`, not the schema.

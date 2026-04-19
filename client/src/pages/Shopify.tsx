@@ -14,7 +14,7 @@ import {
 import { toast } from "sonner";
 import type { Product, ShopifyOrder } from "@shared/schemas";
 import { useProducts, useShopifyOrders } from "@/data/hooks";
-import { DEMO_ORCHESTRATOR_LOGS, DEMO_REVENUE_TREND } from "@/data/sources/demoData";
+import { DEMO_ORCHESTRATOR_LOGS, DEMO_REVENUE_TREND } from "@shared/demoData";
 import { NEON } from "@/lib/constants";
 import { DEFAULT_EUR_USD, formatUSD, formatPct } from "@/lib/currency";
 

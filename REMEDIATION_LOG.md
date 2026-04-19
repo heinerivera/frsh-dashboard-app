@@ -215,3 +215,35 @@ later sources plug in alongside Shopify without migrations.
 - [x] `pnpm db:migrate` applied cleanly against the container. Two NOTICE messages about Postgres truncating auto-generated 64+ char FK constraint names — cosmetic, Postgres handled it.
 - [x] `.env.example` updated with a working default `DATABASE_URL`. README gained a "Local Postgres" section + `db:*` script rows.
 - [x] `pnpm exec tsc --noEmit` clean. `pnpm test` still 21/21 passing. `pnpm run build` clean.
+
+## Phase 10 — Backend API Foundation
+Shared layout refactor + real Express REST backend backed by Postgres.
+- [x] Installed: `helmet`, `cors`, `express-rate-limit`, `pino`, `pino-http`, `cookie-parser`, `express-session`, plus `@types/*` for the three that ship without bundled types.
+- [x] Moved `client/src/data/sources/demoData.ts` → `shared/demoData.ts` and `client/src/lib/stats.ts` → `shared/stats.ts` (+ its test) so one fixtures + one compute module serve both client (`DemoDataSource`) and server (`db/seed.ts`, `/api/stats`). Extracted `DEFAULT_EUR_USD` + pure math into `shared/fx.ts`; `client/src/lib/currency.ts` re-exports them. All five page files and the one test file updated to `@shared/stats` / `@shared/demoData`.
+- [x] `server/lib/env.ts` — Zod-validated env, crashes early on bad config. Required: `DATABASE_URL`, `SESSION_SECRET` (≥32 chars). Optional: `ALLOWED_ORIGINS`, `RATE_LIMIT_*`, Shopify secrets. Dev default for CORS includes `localhost:5173` + `localhost:3000`.
+- [x] `server/lib/logger.ts` — pino JSON logs, silent in test env.
+- [x] `server/lib/errors.ts` — `ApiError` + `notFound`/`badRequest`/`serverError` helpers.
+- [x] `server/middleware/errorHandler.ts` — handles `ZodError` (→400 with issues array), `ApiError` (→status+message+details), anything else (→500; stack only in non-production).
+- [x] `server/middleware/requestLogger.ts` — `pino-http` with sensible log-level bucketing.
+- [x] `server/middleware/auth.ts` — `requireAuth` / `requireRole` **stubs**. Phase 12 populates; all Phase 10 routes are public.
+- [x] Route layout (source-agnostic where the design constraint applies — `/api/sales`, `/api/orders?source=shopify` rather than `/api/shopify/orders`):
+  - `GET /api/health` — db ping; spec 13.x wanted one anyway.
+  - `GET /api/locations` — the three seeded rows.
+  - `GET /api/products` + `GET /api/products/:sku`.
+  - `GET /api/purchase-orders` — PO headers.
+  - `GET /api/inventory` — aggregates `purchase_order_items` with `sales` grouped by location code to return `InventoryRow`-shaped data with nested `channel_sales: {pr_store, web, madrid}`. Optional `?order=` filter.
+  - `GET /api/size-matrix` — with `.total` computed. Optional `?order=` filter.
+  - `GET /api/sales?source=&location=&sku=&limit=` — canonical flat ledger, ordered by `sold_at DESC`.
+  - `GET /api/orders?source=shopify` — aggregates `shopify_orders_raw` + `shopify_order_items_raw` into `ShopifyOrder` shape. Only `source=shopify` recognized today; later sources plug in.
+  - `GET /api/stats` — server-side port of `computeStats` over the same inventory aggregation.
+  - `GET /api/provenance` — latest `ingested_at` + row count per `(source, table)` for freshness indicators.
+- [x] Every route validates query params with Zod where applicable; response rows are mapped into the exact `shared/schemas/*` shapes (Product / SizeRow / InventoryRow / ShopifyOrder).
+- [x] Provenance envelope helper (`server/routes/_envelope.ts`) derives `{source, ingested_at}` from MAX(ingested_at) + dominant source across returned rows. Scalar numeric columns (postgres.js returns them as strings to preserve precision) are coerced via `num(v)` at the route layer rather than globally so we keep the escape hatch.
+- [x] `server/index.ts` rewritten as a full middleware pipeline: `helmet` → `cors` → `pino-http` → `/api` rate limit (100 req/min default) → body parsers → `cookie-parser` → `express-session` (MemoryStore until Phase 12) → `/api/*` router → static SPA fallback → error handler. `trust proxy: 1` set so the rate limiter respects `X-Forwarded-For` in production.
+- [x] `server/db/seed.ts` + `pnpm db:seed`. Idempotent (TRUNCATE … RESTART IDENTITY CASCADE → reinsert). Loads fixtures from `@shared/demoData`, derives `sku` for PO items by case-insensitive `(ref, color)` lookup into `DEMO_PRODUCTS` (refs like "5a" resolve to `sku = null` as documented). Shopify demo orders land in both `shopify_orders_raw`/`_items_raw` (raw audit) and `sales` (canonical ledger, `source="shopify"`, `location_id=web`). One `ingestion_log` row records the seed.
+- [x] `pnpm server:dev` — tsx watcher that reads `.env`. Same `--env-file=.env` convention used for `db:seed`.
+- [x] `client/src/data/sources/ApiDataSource.ts` — `axios`-based source. Every response is Zod-parsed against the shared schemas before the snapshot handoff (same dev-mode validation stance as `DemoDataSource`). `getShopifyOrders()` hits `/api/orders?source=shopify`.
+- [x] `client/src/data/index.ts` — picks `ApiDataSource` when `VITE_API_URL` is set, `DemoDataSource` otherwise. `isDemoMode()` (and the `📁 DEMO MODE` banner) key off the active source's `isLive`. `.env.example` gained `VITE_API_URL=http://localhost:3000`.
+- [x] `scripts/smoke-test-api.ts` — hits every endpoint and round-trips each response through the shared Zod schemas. Ran against the seeded local DB: health OK, 25 products / 23 size rows / 23 inventory rows / 21 orders all validate. Kept in-repo as a developer tool.
+- [x] README layout updated to reflect the shared/ moves.
+- [x] `pnpm exec tsc --noEmit` clean. `pnpm test` 21/21 passing. `pnpm run build` clean (frontend ~1.28MB, server entry 35.9kb — grew from 788b now that the full API surface is bundled).

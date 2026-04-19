@@ -2,6 +2,18 @@ import express from "express";
 import { createServer } from "http";
 import path from "path";
 import { fileURLToPath } from "url";
+import helmet from "helmet";
+import cors from "cors";
+import cookieParser from "cookie-parser";
+import session from "express-session";
+import rateLimit from "express-rate-limit";
+
+import { env, corsOrigins } from "./lib/env";
+import { logger } from "./lib/logger";
+import { requestLogger } from "./middleware/requestLogger";
+import { errorHandler } from "./middleware/errorHandler";
+import { apiRouter } from "./routes";
+import { ApiError, notFound } from "./lib/errors";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -10,24 +22,81 @@ async function startServer() {
   const app = express();
   const server = createServer(app);
 
-  // Serve static files from dist/public in production
+  // ─── Security + observability ────────────────────────────────────────
+  app.set("trust proxy", 1);
+  app.use(helmet());
+  app.use(
+    cors({
+      origin: corsOrigins.length > 0 ? corsOrigins : false,
+      credentials: true,
+    }),
+  );
+  app.use(requestLogger);
+
+  // ─── Rate limit: only the API. Static assets bypass. ─────────────────
+  app.use(
+    "/api",
+    rateLimit({
+      windowMs: env.RATE_LIMIT_WINDOW_MS,
+      max: env.RATE_LIMIT_MAX,
+      standardHeaders: "draft-7",
+      legacyHeaders: false,
+    }),
+  );
+
+  // ─── Body parsers + cookies + session ────────────────────────────────
+  app.use(express.json({ limit: "1mb" }));
+  app.use(express.urlencoded({ extended: true, limit: "1mb" }));
+  app.use(cookieParser());
+  app.use(
+    session({
+      secret: env.SESSION_SECRET,
+      resave: false,
+      saveUninitialized: false,
+      cookie: {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: env.NODE_ENV === "production",
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+      },
+    }),
+  );
+
+  // ─── API ─────────────────────────────────────────────────────────────
+  app.use("/api", apiRouter);
+
+  // ─── Static SPA fallback (production) ────────────────────────────────
+  // In dev the Vite server serves the client on 5173; this path only
+  // applies when bundling for production via `pnpm build && pnpm start`.
   const staticPath =
-    process.env.NODE_ENV === "production"
+    env.NODE_ENV === "production"
       ? path.resolve(__dirname, "public")
       : path.resolve(__dirname, "..", "dist", "public");
-
   app.use(express.static(staticPath));
 
-  // Handle client-side routing - serve index.html for all routes
-  app.get("*", (_req, res) => {
-    res.sendFile(path.join(staticPath, "index.html"));
+  app.get("*", (req, res, next) => {
+    if (req.path.startsWith("/api")) {
+      next(notFound(`No such API route: ${req.path}`));
+      return;
+    }
+    res.sendFile(path.join(staticPath, "index.html"), (err) => {
+      // If the SPA bundle isn't built (pure-API dev mode), return 404.
+      if (err) next(new ApiError(404, "Client bundle not found"));
+    });
   });
 
-  const port = process.env.PORT || 3000;
+  // Error handler is always last.
+  app.use(errorHandler);
 
-  server.listen(port, () => {
-    console.log(`Server running on http://localhost:${port}/`);
+  server.listen(env.PORT, () => {
+    logger.info(
+      { port: env.PORT, env: env.NODE_ENV },
+      `FRSH API listening on http://localhost:${env.PORT}/`,
+    );
   });
 }
 
-startServer().catch(console.error);
+startServer().catch((err) => {
+  logger.error({ err }, "server failed to start");
+  process.exit(1);
+});

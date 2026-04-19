@@ -4,7 +4,7 @@ import { Search } from "lucide-react";
 import { useProducts } from "@/data/hooks";
 import { NEON, categoryColors } from "@/lib/constants";
 import { DEFAULT_EUR_USD, formatUSD, formatEUR, formatPct } from "@/lib/currency";
-import { grossMarginPct } from "@/lib/stats";
+import { grossMarginPct } from "@shared/stats";
 import StatusBadge from "@/components/StatusBadge";
 
 const ALL_CATEGORIES = ["All", "Tops", "Outerwear", "Knitwear"];
