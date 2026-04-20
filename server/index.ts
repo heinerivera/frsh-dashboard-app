@@ -7,12 +7,14 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import session from "express-session";
 import rateLimit from "express-rate-limit";
+import { clerkMiddleware } from "@clerk/express";
 
-import { env, corsOrigins } from "./lib/env";
+import { env, corsOrigins, clerkEnabled, clerkPublishableKey } from "./lib/env";
 import { logger } from "./lib/logger";
 import { requestLogger } from "./middleware/requestLogger";
 import { errorHandler } from "./middleware/errorHandler";
-import { apiRouter } from "./routes";
+import { requireAuth } from "./middleware/auth";
+import { apiRouter, healthRouter, authRouter } from "./routes";
 import { ApiError, notFound } from "./lib/errors";
 import {
   shopifyRouter,
@@ -72,11 +74,47 @@ async function startServer() {
     }),
   );
 
-  // ─── Shopify non-webhook routes (OAuth, status) — JSON-parsed body ──
-  app.use("/api/shopify", shopifyRouter);
+  // ─── Clerk auth: populates req.auth from Authorization Bearer or
+  //     session cookie. No-op when Clerk isn't configured.
+  // Wrapped so a malformed token (JWT decode throw) degrades to
+  // "unauthenticated" instead of 500 — requireAuth then returns 401.
+  if (clerkEnabled) {
+    const clerkMw = clerkMiddleware({
+      secretKey: env.CLERK_SECRET_KEY,
+      publishableKey: clerkPublishableKey,
+    });
+    app.use((req, res, next) => {
+      // Intercept both sync-throws-via-rejection AND explicit next(err).
+      const wrappedNext = (err?: unknown) => {
+        if (err) {
+          logger.warn(
+            { err: (err as Error).message },
+            "clerk middleware failed; treating as unauthenticated",
+          );
+          return next(); // continue without auth; requireAuth will 401
+        }
+        next();
+      };
+      Promise.resolve(clerkMw(req, res, wrappedNext)).catch((err) => {
+        logger.warn(
+          { err: err?.message },
+          "clerk middleware threw; treating as unauthenticated",
+        );
+        next();
+      });
+    });
+  }
 
-  // ─── API ─────────────────────────────────────────────────────────────
-  app.use("/api", apiRouter);
+  // ─── Public routes (no auth) ─────────────────────────────────────────
+  app.use("/api/health", healthRouter);
+  app.use("/api/auth", authRouter);
+
+  // ─── Shopify OAuth + status — requireAuth (role check is per-route). ─
+  // Needs session cookie for CSRF nonce, which is already mounted above.
+  app.use("/api/shopify", requireAuth, shopifyRouter);
+
+  // ─── API — all other routes require auth ─────────────────────────────
+  app.use("/api", requireAuth, apiRouter);
 
   // ─── Static SPA fallback (production) ────────────────────────────────
   // In dev the Vite server serves the client on 5173; this path only

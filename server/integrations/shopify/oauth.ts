@@ -1,11 +1,11 @@
 import { Router } from "express";
 import { randomBytes } from "node:crypto";
-import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { env, shopifyEnabled } from "../../lib/env";
 import { logger } from "../../lib/logger";
 import { ApiError, badRequest } from "../../lib/errors";
 import { getDb, schema } from "../../db";
+import { requireRole } from "../../middleware/auth";
 import { encryptToken } from "./crypto";
 import { verifyOAuthHmac } from "./hmac";
 import { exchangeCodeForToken } from "./shopify-api";
@@ -33,9 +33,9 @@ function requireShopifyEnabled() {
 }
 
 // GET /api/shopify/oauth/install?shop=xxx.myshopify.com
-// Kicks off the OAuth flow — stashes an anti-CSRF nonce in the session and
-// redirects the user to Shopify's authorize screen.
-oauthRouter.get("/install", (req, res, next) => {
+// Admin-only. Stashes an anti-CSRF nonce in the session, redirects to
+// Shopify's authorize screen.
+oauthRouter.get("/install", requireRole("admin"), (req, res, next) => {
   try {
     requireShopifyEnabled();
     const { shop } = z
@@ -65,7 +65,10 @@ oauthRouter.get("/install", (req, res, next) => {
 });
 
 // GET /api/shopify/oauth/callback?code=...&shop=...&hmac=...&state=...
-oauthRouter.get("/callback", async (req, res, next) => {
+// Admin-only. Shopify redirects the user's browser here after authorization.
+// Authentication carries through the Clerk session cookie (same-origin) or
+// the __clerk_token fallback; session nonce + HMAC provide CSRF protection.
+oauthRouter.get("/callback", requireRole("admin"), async (req, res, next) => {
   try {
     requireShopifyEnabled();
 

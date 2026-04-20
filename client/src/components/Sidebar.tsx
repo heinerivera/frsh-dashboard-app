@@ -10,6 +10,31 @@ import {
 import { useTheme } from "@/contexts/ThemeContext";
 import { FRSH_LOGO_URL, NEON } from "@/lib/data";
 import { CURRENT_USER } from "@/lib/constants";
+import { UserButton, useUser } from "@clerk/clerk-react";
+
+const clerkEnabled = !!import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
+
+// Split into its own component so useUser() only runs under ClerkProvider.
+function ClerkUserFooter({ collapsed }: { collapsed: boolean }) {
+  const { user } = useUser();
+  const name =
+    [user?.firstName, user?.lastName].filter(Boolean).join(" ") ||
+    user?.primaryEmailAddress?.emailAddress ||
+    "Signed in";
+  const role =
+    (user?.publicMetadata?.role as string | undefined) ?? "viewer";
+  return (
+    <div className="flex items-center gap-2 pt-3">
+      <UserButton appearance={{ elements: { avatarBox: { width: 24, height: 24 } } }} />
+      {!collapsed && (
+        <div className="flex-1 overflow-hidden">
+          <div className="text-xs font-medium truncate" style={{ color: "rgba(240,244,255,0.7)", fontFamily: "'Inter', sans-serif" }}>{name}</div>
+          <div className="text-[10px] truncate" style={{ color: "rgba(240,244,255,0.3)", fontFamily: "'IBM Plex Mono', monospace" }}>{role}</div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 const navItems = [
   { path: "/",          label: "Dashboard",       icon: LayoutDashboard },
@@ -140,18 +165,22 @@ export default function Sidebar() {
 
         {/* Footer */}
         <div className="px-3 pb-4" style={{ borderTop: "1px solid rgba(0,212,255,0.08)" }}>
-          <div className="flex items-center gap-2 pt-3">
-            <div className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold"
-              style={{ background: NEON.blue, color: "#000", fontFamily: "'Space Grotesk', sans-serif" }}>
-              {CURRENT_USER.initial}
-            </div>
-            {!collapsed && (
-              <div className="flex-1 overflow-hidden">
-                <div className="text-xs font-medium truncate" style={{ color: "rgba(240,244,255,0.7)", fontFamily: "'Inter', sans-serif" }}>{CURRENT_USER.name}</div>
-                <div className="text-[10px] truncate" style={{ color: "rgba(240,244,255,0.3)", fontFamily: "'IBM Plex Mono', monospace" }}>{CURRENT_USER.role}</div>
+          {clerkEnabled ? (
+            <ClerkUserFooter collapsed={collapsed} />
+          ) : (
+            <div className="flex items-center gap-2 pt-3">
+              <div className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold"
+                style={{ background: NEON.blue, color: "#000", fontFamily: "'Space Grotesk', sans-serif" }}>
+                {CURRENT_USER.initial}
               </div>
-            )}
-          </div>
+              {!collapsed && (
+                <div className="flex-1 overflow-hidden">
+                  <div className="text-xs font-medium truncate" style={{ color: "rgba(240,244,255,0.7)", fontFamily: "'Inter', sans-serif" }}>{CURRENT_USER.name}</div>
+                  <div className="text-[10px] truncate" style={{ color: "rgba(240,244,255,0.3)", fontFamily: "'IBM Plex Mono', monospace" }}>{CURRENT_USER.role}</div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
 

@@ -1,6 +1,6 @@
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { Route, Switch } from "wouter";
+import { Route, Switch, useLocation } from "wouter";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Sidebar from "./components/Sidebar";
 import Dashboard from "./pages/Dashboard";
@@ -11,7 +11,12 @@ import Orders from "./pages/Orders";
 import Analytics from "./pages/Analytics";
 import Shopify from "./pages/Shopify";
 import NotFound from "./pages/NotFound";
+import Login from "./pages/Login";
 import { isDemoMode } from "@/data";
+import { useAuth } from "@clerk/clerk-react";
+import { useEffect } from "react";
+
+const clerkEnabled = !!import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 
 function Layout({ children }: { children: React.ReactNode }) {
   const demo = isDemoMode();
@@ -55,12 +60,40 @@ function Router() {
   );
 }
 
+// When Clerk is enabled, bounce unauthenticated users to /login. Uses
+// Clerk's useAuth() which suspends until Clerk's SDK is loaded.
+function RequireSignedIn({ children }: { children: React.ReactNode }) {
+  const { isLoaded, isSignedIn } = useAuth();
+  const [location, navigate] = useLocation();
+
+  useEffect(() => {
+    if (isLoaded && !isSignedIn && !location.startsWith("/login")) {
+      navigate("/login");
+    }
+  }, [isLoaded, isSignedIn, location, navigate]);
+
+  if (!isLoaded) return null;
+  if (!isSignedIn && !location.startsWith("/login")) return null;
+  return <>{children}</>;
+}
+
 export default function App() {
   return (
     <ThemeProvider defaultTheme="light" switchable>
       <TooltipProvider>
         <Toaster />
-        <Router />
+        <Switch>
+          <Route path="/login">{clerkEnabled ? <Login /> : <Router />}</Route>
+          <Route>
+            {clerkEnabled ? (
+              <RequireSignedIn>
+                <Router />
+              </RequireSignedIn>
+            ) : (
+              <Router />
+            )}
+          </Route>
+        </Switch>
       </TooltipProvider>
     </ThemeProvider>
   );

@@ -15,6 +15,15 @@ export default defineConfig({
       NODE_ENV: "test",
       DATABASE_URL: "postgres://postgres:dev@localhost:5432/frsh_test",
       SESSION_SECRET: "vitest_session_secret_at_least_32_chars_long_placeholder",
+      // Override any real .env values — tests run Clerk-disabled so they
+      // exercise the pass-through / fail-closed paths.
+      CLERK_SECRET_KEY: "",
+      CLERK_PUBLISHABLE_KEY: "",
+      VITE_CLERK_PUBLISHABLE_KEY: "",
+      SHOPIFY_CLIENT_ID: "",
+      SHOPIFY_CLIENT_SECRET: "",
+      SHOPIFY_WEBHOOK_SECRET: "",
+      SHOPIFY_ENCRYPTION_KEY: "",
     },
   },
   resolve: {

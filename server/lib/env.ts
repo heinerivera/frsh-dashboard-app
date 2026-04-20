@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+// Treat `FOO=` (empty string) as unset. Convenient for test harnesses that
+// want to explicitly blank a var without triggering `.regex()` validation.
+const emptyToUndefined = (v: unknown) => (v === "" ? undefined : v);
+
 const EnvSchema = z.object({
   NODE_ENV: z
     .enum(["development", "production", "test"])
@@ -21,16 +25,31 @@ const EnvSchema = z.object({
   // Shopify integration (Phase 11a). All four are required together:
   // without them the /api/shopify/oauth + webhook routes refuse to boot.
   // SHOPIFY_ENCRYPTION_KEY: 32 bytes hex (64 chars) — openssl rand -hex 32
-  SHOPIFY_CLIENT_ID: z.string().optional(),
-  SHOPIFY_CLIENT_SECRET: z.string().optional(),
-  SHOPIFY_WEBHOOK_SECRET: z.string().optional(),
-  SHOPIFY_ENCRYPTION_KEY: z
-    .string()
-    .regex(/^[0-9a-fA-F]{64}$/, "SHOPIFY_ENCRYPTION_KEY must be 32 bytes hex (64 chars)")
-    .optional(),
+  SHOPIFY_CLIENT_ID: z.preprocess(emptyToUndefined, z.string().optional()),
+  SHOPIFY_CLIENT_SECRET: z.preprocess(emptyToUndefined, z.string().optional()),
+  SHOPIFY_WEBHOOK_SECRET: z.preprocess(emptyToUndefined, z.string().optional()),
+  SHOPIFY_ENCRYPTION_KEY: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .regex(
+        /^[0-9a-fA-F]{64}$/,
+        "SHOPIFY_ENCRYPTION_KEY must be 32 bytes hex (64 chars)",
+      )
+      .optional(),
+  ),
   SHOPIFY_SCOPES: z
     .string()
     .default("read_orders,read_products,read_inventory,read_locations"),
+
+  // Clerk auth (Phase 12). When unset the API runs without auth — useful
+  // for local dev + demo mode but must be set in prod.
+  // @clerk/express needs BOTH the secret and the publishable key; we read
+  // the pk from VITE_CLERK_PUBLISHABLE_KEY too so there's only one copy
+  // to paste in .env.
+  CLERK_SECRET_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
+  CLERK_PUBLISHABLE_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
+  VITE_CLERK_PUBLISHABLE_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
 });
 
 function parseEnv() {
@@ -76,5 +95,23 @@ if (
     "Shopify env vars are partially set. Set all of SHOPIFY_CLIENT_ID, " +
       "SHOPIFY_CLIENT_SECRET, SHOPIFY_WEBHOOK_SECRET, SHOPIFY_ENCRYPTION_KEY " +
       "or none of them.",
+  );
+}
+
+// Normalize: prefer CLERK_PUBLISHABLE_KEY, fall back to VITE_ prefix so the
+// user only has to paste the publishable key once into .env.
+export const clerkPublishableKey =
+  env.CLERK_PUBLISHABLE_KEY ?? env.VITE_CLERK_PUBLISHABLE_KEY;
+
+// Clerk auth is enabled only when BOTH keys are present. When disabled
+// every /api/* route is unauthenticated (dev convenience). Production deploys
+// must set CLERK_SECRET_KEY + a publishable key.
+export const clerkEnabled = !!env.CLERK_SECRET_KEY && !!clerkPublishableKey;
+
+if (!clerkEnabled && (env.CLERK_SECRET_KEY || clerkPublishableKey)) {
+  throw new Error(
+    "Clerk env vars are partially set. Provide both CLERK_SECRET_KEY and " +
+      "a publishable key (CLERK_PUBLISHABLE_KEY or VITE_CLERK_PUBLISHABLE_KEY), " +
+      "or leave all blank to disable auth.",
   );
 }

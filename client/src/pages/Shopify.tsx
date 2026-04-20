@@ -143,7 +143,7 @@ export default function Shopify() {
     return () => ctrl.abort();
   }, [apiUrl]);
 
-  const handleConnect = useCallback(() => {
+  const handleConnect = useCallback(async () => {
     const shop = storeDomain.trim().toLowerCase();
     if (!shop) {
       toast.error("Enter your Shopify store domain first.");
@@ -158,8 +158,14 @@ export default function Shopify() {
       return;
     }
     setConnecting(true);
-    // Full-page redirect hands off to Shopify's OAuth authorize screen.
-    window.location.href = `${apiUrl}/api/shopify/oauth/install?shop=${encodeURIComponent(shop)}`;
+    // Browser redirects can't carry the Authorization header, so we attach
+    // the Clerk session token as a query fallback. Server accepts it only
+    // on requireAuth routes and the token is short-lived (~60s).
+    const token = await window.Clerk?.session?.getToken().catch(() => null);
+    const url = new URL(`${apiUrl}/api/shopify/oauth/install`);
+    url.searchParams.set("shop", shop);
+    if (token) url.searchParams.set("__clerk_token", token);
+    window.location.href = url.toString();
   }, [storeDomain, apiUrl]);
 
   // Disconnect is not wired server-side in Phase 11a; the button clears

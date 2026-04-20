@@ -279,3 +279,53 @@ forms (11c) were cut entirely rather than built-and-shelved.
 - [x] `pnpm exec tsc --noEmit` clean. `pnpm test` 38/38 passing. `pnpm run build` clean (server entry 56.5kb; frontend 1.27MB — Shopify page lost some code removing the demo handlers).
 - [ ] **Not done** (requires user action): create the Shopify Partners app to get `SHOPIFY_CLIENT_ID` / `SHOPIFY_CLIENT_SECRET` / `SHOPIFY_WEBHOOK_SECRET`, and `openssl rand -hex 32 | tr -d '\n'` for `SHOPIFY_ENCRYPTION_KEY`. Without these the routes 503 (by design).
 - [ ] **Phases 11b (XLSX upload) and 11c (manual admin forms) skipped** per scope decision.
+
+## Phase 12 — Authentication (Clerk)
+Deviates from the spec: Clerk owns the login/signup/password/MFA surface so
+we don't ship `/api/auth/signup|login|logout` — just `/api/auth/me`. Admin
+gating covers Shopify OAuth install+callback for now; finer-grained roles
+(writes per integration) arrive with accounting/banking adapters.
+
+- [x] Deps: `@clerk/clerk-react` + `@clerk/express` (runtime, no new dev types).
+- [x] `server/lib/env.ts`:
+  - `CLERK_SECRET_KEY` + (`CLERK_PUBLISHABLE_KEY` or `VITE_CLERK_PUBLISHABLE_KEY`). Exports `clerkEnabled` (both present) and `clerkPublishableKey` (normalized).
+  - Partial-config throw at boot so half-wired installs fail loud.
+  - Added `emptyToUndefined` preprocess helper so `FOO=` (blank) is treated as unset — fixes `SHOPIFY_ENCRYPTION_KEY` regex choking on empty-string overrides in test env.
+- [x] `server/middleware/auth.ts` — replaced the Phase 10 stub with a Clerk-backed impl:
+  - `requireAuth` reads `req.auth` via `getAuth()` and returns `ApiError(401, "Unauthenticated")` when `userId` is absent. Does **not** use `clerkRequireAuth()` from the SDK — that redirects to `signInUrl` which is wrong for a JSON API.
+  - `promoteClerkTokenQueryParam(req)` copies `?__clerk_token=` into the `Authorization` header so browser-redirect flows (Shopify OAuth install) work cross-origin in dev. Clerk tokens are ~60s-lived; URL-in-history leakage is acceptable.
+  - `requireRole(role)` fetches the user via `clerkClient.users.getUser(userId)` and checks `publicMetadata.role`. Fail-closed: when Clerk is disabled, admin-only routes return 503 so nothing ships unprotected. Viewer-gated routes pass through in disabled mode.
+- [x] `server/routes/auth.ts` — `GET /api/auth/me`:
+  - Clerk-enabled + authed → returns `{auth: "clerk", user: {id, email, name, role, imageUrl}}`.
+  - Clerk-enabled + unauthed → 401 `{error: "unauthenticated"}`.
+  - Clerk-disabled → returns a dev sentinel so the UI still renders.
+- [x] `server/index.ts`:
+  - `clerkMiddleware({secretKey, publishableKey})` mounted early, wrapped so synchronous throws (malformed JWT) or `next(err)` calls degrade to "unauthenticated" instead of bubbling up as 500 — `requireAuth` then returns a clean 401.
+  - `/api/health` + `/api/auth` mounted directly on the app (public).
+  - `/api/shopify/webhook` remains public (HMAC-verified, mounted before body parser).
+  - `/api/shopify` + `/api` now mount with `requireAuth`.
+  - Shopify OAuth `install` + `callback` gained `requireRole("admin")` at route level.
+- [x] Client:
+  - `main.tsx` wraps `<App/>` in `<ClerkProvider>` only when `VITE_CLERK_PUBLISHABLE_KEY` is set. Otherwise the app renders without auth (dev/demo convenience).
+  - `App.tsx` adds a `/login` route rendering Clerk's `<SignIn/>`. Other routes are wrapped in a `RequireSignedIn` guard that bounces to `/login` via `wouter.useLocation` when Clerk reports `isSignedIn=false`.
+  - `Sidebar.tsx` swaps the hardcoded user block for a `<UserButton/>` + Clerk-fetched name/role when enabled; falls back to the `VITE_USER_NAME`/`_ROLE` text when disabled.
+  - `ApiDataSource` grew an axios request interceptor that awaits `window.Clerk?.session?.getToken()` and attaches `Authorization: Bearer <jwt>`. Typed via a `declare global` extension.
+  - `Shopify.tsx` connect button now appends `?__clerk_token=` to the install URL so the browser redirect carries auth.
+- [x] Tests — **44 passing (6 new)**, covering the Clerk-disabled paths deterministically:
+  - `promoteClerkTokenQueryParam` — copies token when header absent, leaves existing header untouched, no-op when no query token.
+  - `requireAuth` — pass-through when Clerk disabled.
+  - `requireRole` — viewer passes, admin returns `ApiError(503)` to fail-closed.
+  - The Clerk-enabled path (JWT verify + role fetch) is exercised by manual smoke tests for now; a mock harness is deferred.
+- [x] `vitest.config.ts` — explicitly blanks `CLERK_*` + `SHOPIFY_*` in the test `env` block so module-load validation runs in a known-disabled state regardless of the developer's local `.env`.
+- [x] Live smoke test (server running with real Clerk keys):
+  - `GET /api/health` → 200 (public) ✓
+  - `GET /api/products` (no token) → 401 JSON ✓ (previously would 302 via Clerk's `requireAuth` — confirmed fixed)
+  - `GET /api/auth/me` (no token) → 401 ✓
+  - `GET /api/shopify/oauth/install` (no token) → 401 ✓
+  - `Authorization: Bearer invalid.token.here` → 401 "Invalid authentication token" ✓ (previously 500 because Clerk's JWT decode threw synchronously; confirmed degraded to 401 by the middleware wrapper)
+  - `?__clerk_token=bogus` → 401 ✓
+- [x] `pnpm exec tsc --noEmit` clean. `pnpm test` 44/44 passing. `pnpm run build` clean (server entry 61.0kb; frontend 1.34MB — Clerk adds ~60KB gzipped).
+- [ ] **Requires user action after deploy:**
+  - Clerk dashboard → **Users** → create the first admin user, then set `publicMetadata.role = "admin"` on their record. Without this, the Shopify OAuth install/callback will 403 even for a signed-in user.
+  - Clerk dashboard → **User & Authentication** → pick the sign-in methods (email+password / magic link / social). The frontend SignIn component reflects whatever's configured — no code change needed.
+- [x] Spec's `/api/auth/signup|login|logout` **not built** — Clerk owns those flows. `/api/auth/me` is the only custom auth endpoint.

@@ -10,6 +10,17 @@ import {
   type DataSourceType,
 } from "@shared/schemas";
 
+// Clerk attaches itself to window when ClerkProvider mounts. We reach into
+// it at request time so the axios interceptor doesn't need to be recreated
+// whenever the session refreshes.
+declare global {
+  interface Window {
+    Clerk?: {
+      session?: { getToken: () => Promise<string | null> } | null;
+    };
+  }
+}
+
 // API envelope. Matches what server/routes/* emit.
 function envelope<T extends z.ZodTypeAny>(row: T) {
   return z.object({
@@ -27,11 +38,26 @@ export class ApiDataSource implements DataSource {
   private client;
 
   constructor(baseUrl: string) {
-    this.name = `API (${baseUrl.replace(/\/+$/, "")})`;
+    this.name = `API (${baseUrl.replace(/\/+$/, "") || "same-origin"})`;
     this.client = axios.create({
       baseURL: baseUrl.replace(/\/+$/, ""),
       withCredentials: true,
       timeout: 10_000,
+    });
+
+    // Attach Clerk session JWT on every request. Clerk may not be mounted
+    // (dev/demo) — in that case the header is absent and the server's
+    // requireAuth middleware is a pass-through.
+    this.client.interceptors.request.use(async (config) => {
+      try {
+        const token = await window.Clerk?.session?.getToken();
+        if (token) {
+          config.headers.set("Authorization", `Bearer ${token}`);
+        }
+      } catch {
+        // Token fetch failed — let the request go without it; server will 401.
+      }
+      return config;
     });
   }
 
