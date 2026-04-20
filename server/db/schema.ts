@@ -321,6 +321,21 @@ export const ingestion_log = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// shopify_shops — persistent install state for Shopify OAuth.
+// Access tokens are stored AES-256-GCM encrypted; key lives in env only.
+// ---------------------------------------------------------------------------
+export const shopify_shops = pgTable("shopify_shops", {
+  shop_domain: text("shop_domain").primaryKey(),
+  encrypted_access_token: text("encrypted_access_token").notNull(),
+  scope: text("scope").notNull(),
+  installed_at: timestamp("installed_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  last_poll_at: timestamp("last_poll_at", { withTimezone: true }),
+  uninstalled_at: timestamp("uninstalled_at", { withTimezone: true }),
+});
+
+// ---------------------------------------------------------------------------
 // users, sessions — skeleton tables for Phase 12. Empty in Phase 9.
 // ---------------------------------------------------------------------------
 export const users = pgTable("users", {

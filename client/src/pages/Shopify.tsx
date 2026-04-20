@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo, Fragment } from "react";
 import {
   ShoppingBag, RefreshCw, CheckCircle2, XCircle, ExternalLink,
-  Eye, EyeOff, Zap, AlertTriangle, Bot, TrendingUp, DollarSign,
+  Zap, AlertTriangle, Bot, TrendingUp, DollarSign,
   Package, Copy, Check, Settings, ChevronDown, ChevronUp,
   BarChart2, ShoppingCart,
 } from "lucide-react";
@@ -102,8 +102,6 @@ export default function Shopify() {
   const [connected, setConnected] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [storeDomain, setStoreDomain] = useState("");
-  const [accessToken, setAccessToken] = useState("");
-  const [showToken, setShowToken] = useState(false);
   const [lastSync, setLastSync] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -111,62 +109,76 @@ export default function Shopify() {
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
   const [showOrchestratorAll, setShowOrchestratorAll] = useState(false);
 
+  const apiUrl = import.meta.env.VITE_API_URL;
+
+  // Pull connection state from the server on mount + whenever the URL's
+  // `?connected=` param is present (post-OAuth bounce).
   useEffect(() => {
-    const saved = localStorage.getItem("frsh_shopify_config");
-    if (saved) {
-      try {
-        const cfg = JSON.parse(saved);
-        setStoreDomain(cfg.domain || "");
-        setConnected(cfg.connected || false);
-        setLastSync(cfg.lastSync || null);
-      } catch {}
+    if (!apiUrl) return;
+    const ctrl = new AbortController();
+    fetch(`${apiUrl}/api/shopify/oauth/status`, {
+      credentials: "include",
+      signal: ctrl.signal,
+    })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((body: { enabled: boolean; data: Array<{ shop_domain: string; last_poll_at: string | null }> }) => {
+        const shop = body.data[0];
+        if (shop) {
+          setConnected(true);
+          setStoreDomain(shop.shop_domain);
+          setLastSync(shop.last_poll_at);
+        }
+      })
+      .catch(() => { /* swallow network/abort errors */ });
+
+    // Post-OAuth success bounce sets `?connected=<shop>` — show a toast.
+    const params = new URLSearchParams(window.location.search);
+    const connectedShop = params.get("connected");
+    if (connectedShop) {
+      toast.success(`Connected to ${connectedShop}`);
+      // Clean the query string so a refresh doesn't re-toast.
+      window.history.replaceState({}, "", window.location.pathname);
     }
-  }, []);
+
+    return () => ctrl.abort();
+  }, [apiUrl]);
 
   const handleConnect = useCallback(() => {
-    if (!storeDomain.trim() || !accessToken.trim()) {
-      toast.error("Please enter both your store domain and access token.");
+    const shop = storeDomain.trim().toLowerCase();
+    if (!shop) {
+      toast.error("Enter your Shopify store domain first.");
+      return;
+    }
+    if (!/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(shop)) {
+      toast.error("Shop domain must look like your-store.myshopify.com");
+      return;
+    }
+    if (!apiUrl) {
+      toast.error("Backend not configured — set VITE_API_URL and retry.");
       return;
     }
     setConnecting(true);
-    setTimeout(() => {
-      // DEMO: we never persist the access token — there's no backend to use it
-      // yet. We keep only the domain and a "connected" flag for UI continuity.
-      const cfg = { domain: storeDomain.trim(), connected: true, lastSync: new Date().toISOString() };
-      localStorage.setItem("frsh_shopify_config", JSON.stringify(cfg));
-      setConnected(true);
-      setLastSync(cfg.lastSync);
-      setAccessToken("");
-      setConnecting(false);
-      toast.success("Shopify connection simulated — no data was actually sent.");
-    }, 1200);
-  }, [storeDomain, accessToken]);
+    // Full-page redirect hands off to Shopify's OAuth authorize screen.
+    window.location.href = `${apiUrl}/api/shopify/oauth/install?shop=${encodeURIComponent(shop)}`;
+  }, [storeDomain, apiUrl]);
 
+  // Disconnect is not wired server-side in Phase 11a; the button clears
+  // local UI state but the shop row lingers until Phase 14 adds a DELETE.
   const handleDisconnect = () => {
-    localStorage.removeItem("frsh_shopify_config");
     setConnected(false);
     setStoreDomain("");
-    setAccessToken("");
     setLastSync(null);
-    toast.info("Shopify disconnected.");
+    toast.info("Disconnected from the UI. Server-side uninstall lands in Phase 14.");
   };
 
   const handleSync = () => {
+    // Real sync happens on the server (webhook + every-5-min poll). This
+    // button is a visual stub until Phase 14 adds a manual re-poll endpoint.
     setSyncing(true);
     setTimeout(() => {
-      const now = new Date().toISOString();
-      setLastSync(now);
-      const saved = localStorage.getItem("frsh_shopify_config");
-      if (saved) {
-        try {
-          const cfg = JSON.parse(saved);
-          cfg.lastSync = now;
-          localStorage.setItem("frsh_shopify_config", JSON.stringify(cfg));
-        } catch {}
-      }
       setSyncing(false);
-      toast.success("Demo data refreshed.");
-    }, 900);
+      toast.info("Sync runs automatically on the server every 5 minutes.");
+    }, 600);
   };
 
   // Derived stats
@@ -221,7 +233,7 @@ export default function Shopify() {
                 {connected ? (
                   <span className="flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full"
                     style={{ background: "rgba(57,255,20,0.12)", color: NEON.green, border: "1px solid rgba(57,255,20,0.2)" }}>
-                    <CheckCircle2 size={10} /> Connected (demo)
+                    <CheckCircle2 size={10} /> Connected
                   </span>
                 ) : (
                   <span className="flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full"
@@ -294,9 +306,9 @@ export default function Shopify() {
               </div>
 
               <div className="rounded-lg px-4 py-3 mb-5"
-                style={{ background: "rgba(255,230,0,0.08)", border: "1px solid rgba(255,230,0,0.2)" }}>
-                <p className="text-xs" style={{ color: NEON.yellow, fontFamily: "'Inter', sans-serif" }}>
-                  ⚠️ Demo mode — this form stores nothing yet. Real Shopify sync lands in Prompt 2 once the backend is in place.
+                style={{ background: "rgba(0,212,255,0.05)", border: "1px solid rgba(0,212,255,0.15)" }}>
+                <p className="text-xs" style={{ color: NEON.blue, fontFamily: "'Inter', sans-serif" }}>
+                  You'll be redirected to Shopify to authorize access. The FRSH backend exchanges the code for an access token, stores it encrypted, and registers webhooks for orders + inventory changes. No tokens are entered in this page.
                 </p>
               </div>
 
@@ -314,29 +326,11 @@ export default function Shopify() {
                       style={{ color: "#F0F4FF", fontFamily: "'IBM Plex Mono', monospace" }} />
                   </div>
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold mb-1.5 uppercase tracking-wider"
-                    style={{ color: "rgba(240,244,255,0.5)", fontFamily: "'IBM Plex Mono', monospace" }}>Admin API Access Token</label>
-                  <div className="flex items-center rounded-lg overflow-hidden"
-                    style={{ border: "1px solid rgba(0,212,255,0.2)", background: "#060A12" }}>
-                    <input value={accessToken} onChange={(e) => setAccessToken(e.target.value)}
-                      type={showToken ? "text" : "password"} placeholder="shpat_xxxxxxxxxxxxxxxxxxxx"
-                      className="flex-1 px-3 py-2.5 text-sm bg-transparent focus:outline-none"
-                      style={{ color: "#F0F4FF", fontFamily: "'IBM Plex Mono', monospace" }} />
-                    <button onClick={() => setShowToken(!showToken)} className="px-3 py-2.5"
-                      style={{ color: "rgba(240,244,255,0.3)" }}>
-                      {showToken ? <EyeOff size={15} /> : <Eye size={15} />}
-                    </button>
-                  </div>
-                  <p className="text-xs mt-1.5" style={{ color: "rgba(240,244,255,0.3)", fontFamily: "'Inter', sans-serif" }}>
-                    Token is never stored in this demo. Shopify Admin → Settings → Apps → Develop apps for when the backend is ready.
-                  </p>
-                </div>
                 <button onClick={handleConnect} disabled={connecting}
                   className="w-full py-3 rounded-xl font-semibold text-sm transition-all flex items-center justify-center gap-2"
                   style={{ background: connecting ? "rgba(150,191,72,0.2)" : "#96BF48", color: connecting ? "#96BF48" : "#000",
                     fontFamily: "'Space Grotesk', sans-serif", boxShadow: connecting ? "none" : "0 0 20px rgba(150,191,72,0.3)" }}>
-                  {connecting ? <><RefreshCw size={15} className="animate-spin" /> Connecting…</> : <><Zap size={15} /> Connect Shopify (demo)</>}
+                  {connecting ? <><RefreshCw size={15} className="animate-spin" /> Redirecting to Shopify…</> : <><Zap size={15} /> Connect Shopify</>}
                 </button>
               </div>
             </div>

@@ -14,6 +14,11 @@ import { requestLogger } from "./middleware/requestLogger";
 import { errorHandler } from "./middleware/errorHandler";
 import { apiRouter } from "./routes";
 import { ApiError, notFound } from "./lib/errors";
+import {
+  shopifyRouter,
+  webhookRouter as shopifyWebhookRouter,
+  startShopifyPoll,
+} from "./integrations/shopify";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -44,6 +49,11 @@ async function startServer() {
     }),
   );
 
+  // ─── Shopify webhook router (raw-body) MUST mount before json parser ─
+  // HMAC verification needs the raw bytes Shopify signed. Any downstream
+  // JSON body parser would consume the stream before we can verify.
+  app.use("/api/shopify/webhook", shopifyWebhookRouter);
+
   // ─── Body parsers + cookies + session ────────────────────────────────
   app.use(express.json({ limit: "1mb" }));
   app.use(express.urlencoded({ extended: true, limit: "1mb" }));
@@ -61,6 +71,9 @@ async function startServer() {
       },
     }),
   );
+
+  // ─── Shopify non-webhook routes (OAuth, status) — JSON-parsed body ──
+  app.use("/api/shopify", shopifyRouter);
 
   // ─── API ─────────────────────────────────────────────────────────────
   app.use("/api", apiRouter);
@@ -93,6 +106,7 @@ async function startServer() {
       { port: env.PORT, env: env.NODE_ENV },
       `FRSH API listening on http://localhost:${env.PORT}/`,
     );
+    startShopifyPoll();
   });
 }
 

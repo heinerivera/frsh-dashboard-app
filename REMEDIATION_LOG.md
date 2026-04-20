@@ -247,3 +247,35 @@ Shared layout refactor + real Express REST backend backed by Postgres.
 - [x] `scripts/smoke-test-api.ts` — hits every endpoint and round-trips each response through the shared Zod schemas. Ran against the seeded local DB: health OK, 25 products / 23 size rows / 23 inventory rows / 21 orders all validate. Kept in-repo as a developer tool.
 - [x] README layout updated to reflect the shared/ moves.
 - [x] `pnpm exec tsc --noEmit` clean. `pnpm test` 21/21 passing. `pnpm run build` clean (frontend ~1.28MB, server entry 35.9kb — grew from 788b now that the full API surface is bundled).
+
+## Phase 11a — Shopify Integration (only; 11b/11c skipped per scope decision)
+Scope decision: FRSH is API-first. Shopify POS will cover PR Store + Madrid
+retail once the stores come online, so XLSX uploads (11b) and manual admin
+forms (11c) were cut entirely rather than built-and-shelved.
+
+- [x] `shopify_shops` table added — shop_domain PK, `encrypted_access_token` (AES-256-GCM at rest), `scope`, `installed_at`, `last_poll_at`, `uninstalled_at`. Migration `0001_previous_silver_fox.sql`, applied cleanly.
+- [x] `server/lib/env.ts` gained `SHOPIFY_ENCRYPTION_KEY` (32 bytes hex, regex-validated), `APP_URL`, `SHOPIFY_SCOPES`. Exports `shopifyEnabled` — true only if all four Shopify secrets are present. **Partial config throws at boot** (easy to footgun otherwise). `.env.example` documents the whole block.
+- [x] `server/integrations/shopify/crypto.ts` — AES-256-GCM encrypt/decrypt helpers. Key read from env, format `base64(iv ∥ ciphertext ∥ authTag)` with 12-byte IV + 16-byte auth tag. 4 unit tests: roundtrip, tamper-detection (flip a ciphertext byte → throws), wrong-key rejection, malformed-key rejection.
+- [x] `server/integrations/shopify/hmac.ts` — `verifyWebhookSignature()` (base64 HMAC-SHA256 over raw body) and `verifyOAuthHmac()` (hex HMAC-SHA256 over sorted `key=value` query string, per Shopify OAuth spec). Both use `timingSafeEqual` and reject length-mismatched sigs without throwing. 8 unit tests covering valid, wrong-secret, tampered-body, missing-header, tampered-params.
+- [x] `server/integrations/shopify/shopify-api.ts` — native-`fetch` wrapper: token exchange, webhook registration (422 = already-registered, treated as success), orders pagination for the backup poll.
+- [x] `server/integrations/shopify/mapper.ts` — `ShopifyOrderPayload` Zod schema + `ingestShopifyOrder()`. Writes three tables (raw orders, raw items, canonical sales). Upserts on PK for raw orders; drop-and-reinsert line items so `orders/updated` removals are honored; `onConflictDoUpdate` on `(source, source_id, line_index)` for sales. Resolves `location_id` via `locations.shopify_location_id`, falling back to the `web` location. Returns `{sales_rows, unmapped_skus}`; unmapped SKUs are logged but still ingested (ground rule 5). `markOrderCancelled()` for `orders/cancelled` webhooks.
+- [x] `server/integrations/shopify/oauth.ts`:
+  - `GET /api/shopify/oauth/install?shop=xxx.myshopify.com` — validates shop domain format, stashes an anti-CSRF nonce in the session keyed by shop domain, redirects to Shopify's authorize screen.
+  - `GET /api/shopify/oauth/callback` — verifies nonce + HMAC before anything else, exchanges code for access token, encrypts and upserts into `shopify_shops`, writes an `ingestion_log` row, registers webhooks, redirects user to `${APP_URL}/shopify?connected=<shop>`.
+  - `GET /api/shopify/oauth/status` — returns installed shops (never the tokens) so the frontend can render connection state.
+- [x] `server/integrations/shopify/webhooks.ts` — **single raw-body endpoint at `POST /api/shopify/webhook`**, dispatches by `X-Shopify-Topic` header. Flow: HMAC first (401 on fail), then JSON parse (400 on fail), then dispatch. Always writes an `ingestion_log` row (committed / failed / ignored). If Shopify is disabled globally, respond 503 so the caller sees the misconfiguration. Webhook responses ACK within ms; all DB writes are inline but cheap.
+- [x] Topic coverage: `orders/create` + `orders/updated` → full ingest; `orders/cancelled` → raw row status flip (sales rows preserved as historical fact); `products/update` + `inventory_levels/update` → logged but not yet applied (TODO noted in README for Phase 14).
+- [x] `server/integrations/shopify/register-webhooks.ts` — on successful OAuth, registers all five topics against `${APP_URL}/api/shopify/webhook`. Errors per-topic are logged but don't abort the install.
+- [x] `server/integrations/shopify/poll.ts` — backup poll via `setInterval` every 5 min (first fire 30s after boot). For each installed shop: decrypt token, fetch orders updated in last 10 min, re-run mapper (idempotent). Records `last_poll_at`. `ingestion_log` row on failure. No new dep — stayed off `node-cron`.
+- [x] `server/index.ts` rewired: Shopify webhook router mounted **before** `express.json()` so HMAC gets the raw bytes; OAuth + status routes mount after with JSON parsing. Poll starts on server listen.
+- [x] `client/src/pages/Shopify.tsx` rewrite of the connect flow: removed the `accessToken` text input + the "demo mode, nothing stored" notice; replaced with a validated-shop-domain input that full-page-redirects to `/api/shopify/oauth/install?shop=...`. Connection state + `last_poll_at` now come from `/api/shopify/oauth/status` on mount. Post-OAuth `?connected=` bounce surfaces a toast and the query string is cleaned.
+- [x] Tests — **38 passing (17 new)**:
+  - `crypto.test.ts` — 4 tests (roundtrip, tamper, wrong key, bad key format)
+  - `hmac.test.ts` — 8 tests (webhook accept, missing header, wrong secret, tampered body, length-mismatch; OAuth accept, missing hmac, tampered param)
+  - `mapper.test.ts` — 5 tests against `ShopifyOrderPayload` schema (coercion, empty line items rejected, zero qty rejected, missing currency rejected, guest checkout allowed)
+- [x] `vitest.config.ts` — test-only `env:` block so importing `server/lib/env.ts` during tests doesn't `process.exit(1)` (server tests now reach into that module via the logger import chain).
+- [x] `scripts/smoke-test-shopify.ts` — **live-DB idempotency regression guard** (ground rule 3). Runs the mapper twice against the same payload and asserts row counts are identical on the second ingest (`shopify_orders_raw=1`, `shopify_order_items_raw=2`, `sales=2`). Unmapped-SKU reporting verified. Cleanup included. Ran green against the seeded local DB.
+- [x] `server/integrations/shopify/README.md` — full documentation of files, data flow, location mapping, and what's intentionally left for Phase 14.
+- [x] `pnpm exec tsc --noEmit` clean. `pnpm test` 38/38 passing. `pnpm run build` clean (server entry 56.5kb; frontend 1.27MB — Shopify page lost some code removing the demo handlers).
+- [ ] **Not done** (requires user action): create the Shopify Partners app to get `SHOPIFY_CLIENT_ID` / `SHOPIFY_CLIENT_SECRET` / `SHOPIFY_WEBHOOK_SECRET`, and `openssl rand -hex 32 | tr -d '\n'` for `SHOPIFY_ENCRYPTION_KEY`. Without these the routes 503 (by design).
+- [ ] **Phases 11b (XLSX upload) and 11c (manual admin forms) skipped** per scope decision.
