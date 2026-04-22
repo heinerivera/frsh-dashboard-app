@@ -8,7 +8,10 @@ import { grossMarginPct } from "@shared/stats";
 import StatusBadge from "@/components/StatusBadge";
 
 const ALL_CATEGORIES = ["All", "Tops", "Outerwear", "Knitwear"];
-const ALL_SEASONS = ["All", "SS26", "FW26"];
+// Season options deliberately reduced to "All" — hardcoded SS26/FW26 were
+// placeholders against demo data. The real values come from Shopify once
+// Part 3 (SeasonCollectionPicker) is implemented against a live store.
+const ALL_SEASONS = ["All"];
 const ALL_LIFECYCLE = ["All", "Active", "Pre-Launch"];
 
 export default function Catalog() {

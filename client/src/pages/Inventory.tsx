@@ -12,7 +12,13 @@ export default function Inventory() {
   const { data: products } = useProducts();
   const { data: sizeMatrix } = useSizeMatrix();
   const [filter, setFilter] = useState<"all" | "received" | "pending" | "sold">("all");
-  const [orderFilter, setOrderFilter] = useState<"all" | "2121" | "2120">("all");
+  const [orderFilter, setOrderFilter] = useState<string>("all");
+
+  const distinctOrders = useMemo(() => {
+    const set = new Set(inventory.map((r) => String(r.order_number)));
+    return Array.from(set).sort();
+  }, [inventory]);
+  const orderTabs = useMemo(() => ["all", ...distinctOrders], [distinctOrders]);
 
   const stats = useMemo(
     () => computeStats(products, sizeMatrix, inventory, { eurToUsd: DEFAULT_EUR_USD }),
@@ -78,7 +84,7 @@ export default function Inventory() {
         {/* Filters */}
         <div className="flex gap-3 flex-wrap items-center">
           <div className="flex rounded-md border border-border overflow-hidden">
-            {(["all", "2121", "2120"] as const).map((o) => (
+            {orderTabs.map((o) => (
               <button key={o} onClick={() => setOrderFilter(o)}
                 className="px-3 py-2 text-xs font-medium transition-colors"
                 style={{

@@ -7,8 +7,9 @@ import { computeStats } from "@shared/stats";
 import StatusBadge from "@/components/StatusBadge";
 import { Package, Clock, CheckCircle, Truck } from "lucide-react";
 
-const ALL_ORDERS = ["All", "2121", "2120"];
 const ALL_STATUSES = ["All", "Awaiting Shipment", "In Production", "Ordered", "Pending", "Delivered"];
+const CARD_COLORS = [NEON.blue, NEON.purple, NEON.green, NEON.pink, NEON.yellow, NEON.orange];
+const MAX_BREAKDOWN_CARDS = 6;
 
 export default function Orders() {
   const { data: inventory } = useInventory();
@@ -17,6 +18,12 @@ export default function Orders() {
   const [orderFilter, setOrderFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
   const [sortBy, setSortBy] = useState<"ref" | "cost" | "ordered">("ref");
+
+  const distinctOrders = useMemo(() => {
+    const set = new Set(inventory.map((r) => String(r.order_number)));
+    return Array.from(set).sort();
+  }, [inventory]);
+  const orderTabs = useMemo(() => ["All", ...distinctOrders], [distinctOrders]);
 
   const stats = useMemo(
     () => computeStats(products, sizeMatrix, inventory, { eurToUsd: DEFAULT_EUR_USD }),
@@ -100,7 +107,7 @@ export default function Orders() {
         {/* Filters */}
         <div className="flex gap-3 flex-wrap items-center">
           <div className="flex rounded-md border border-border overflow-hidden">
-            {ALL_ORDERS.map((o) => (
+            {orderTabs.map((o) => (
               <button key={o} onClick={() => setOrderFilter(o)}
                 className="px-3 py-2 text-xs font-medium transition-colors"
                 style={{
@@ -226,9 +233,9 @@ export default function Orders() {
           </div>
         </div>
 
-        {/* Order breakdown cards */}
+        {/* Order breakdown cards — one per distinct PO, capped for layout sanity */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {["2121", "2120"].map((orderNum) => {
+          {distinctOrders.slice(0, MAX_BREAKDOWN_CARDS).map((orderNum, idx) => {
             const rows = inventory.filter((r) => String(r.order_number) === orderNum);
             const units = rows.reduce((s, r) => s + r.ordered_qty, 0);
             const cost = rows.reduce((s, r) => {
@@ -240,7 +247,7 @@ export default function Orders() {
               return p ? s + p.retail_price_usd * r.ordered_qty : s;
             }, 0);
             const pct = stats.totalOrdered > 0 ? Math.round((units / stats.totalOrdered) * 100) : 0;
-            const color = orderNum === "2121" ? NEON.blue : NEON.purple;
+            const color = CARD_COLORS[idx % CARD_COLORS.length];
             return (
               <div key={orderNum} className="bg-card rounded-xl border border-border p-5 animate-fade-up">
                 <div className="flex items-center justify-between mb-3">
