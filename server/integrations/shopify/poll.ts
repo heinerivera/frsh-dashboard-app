@@ -33,34 +33,60 @@ export function stopShopifyPoll(): void {
   }
 }
 
+// Per-shop poll. Extracted from pollOnce so the /api/shopify/sync endpoint
+// can trigger the same logic manually for a single shop. Throws on missing
+// or uninstalled shops — callers translate these into 404/409 as needed.
+export async function pollShop(shopDomain: string): Promise<{
+  orders_synced: number;
+  last_poll_at: Date;
+}> {
+  const db = getDb();
+  const rows = await db
+    .select()
+    .from(schema.shopify_shops)
+    .where(eq(schema.shopify_shops.shop_domain, shopDomain))
+    .limit(1);
+  if (rows.length === 0) {
+    throw new Error(`shopify shop ${shopDomain} not found`);
+  }
+  const shop = rows[0];
+  if (shop.uninstalled_at) {
+    throw new Error(`shopify shop ${shopDomain} is uninstalled`);
+  }
+
+  const since = new Date(Date.now() - LOOKBACK_MS);
+  const token = decryptToken(shop.encrypted_access_token);
+  const orders = await fetchRecentOrders(
+    { shopDomain: shop.shop_domain, accessToken: token },
+    since,
+  );
+  for (const order of orders) {
+    await ingestShopifyOrder(shop.shop_domain, order, "poll");
+  }
+  const last_poll_at = new Date();
+  await db
+    .update(schema.shopify_shops)
+    .set({ last_poll_at })
+    .where(eq(schema.shopify_shops.shop_domain, shop.shop_domain));
+
+  if (orders.length > 0) {
+    logger.info(
+      { shop: shop.shop_domain, count: orders.length },
+      "shopify poll fetched orders",
+    );
+  }
+  return { orders_synced: orders.length, last_poll_at };
+}
+
 async function pollOnce(): Promise<void> {
   try {
     const db = getDb();
     const shops = await db.select().from(schema.shopify_shops);
-    const since = new Date(Date.now() - LOOKBACK_MS);
 
     for (const shop of shops) {
       if (shop.uninstalled_at) continue;
       try {
-        const token = decryptToken(shop.encrypted_access_token);
-        const orders = await fetchRecentOrders(
-          { shopDomain: shop.shop_domain, accessToken: token },
-          since,
-        );
-        for (const order of orders) {
-          await ingestShopifyOrder(shop.shop_domain, order, "poll");
-        }
-        await db
-          .update(schema.shopify_shops)
-          .set({ last_poll_at: new Date() })
-          .where(eq(schema.shopify_shops.shop_domain, shop.shop_domain));
-
-        if (orders.length > 0) {
-          logger.info(
-            { shop: shop.shop_domain, count: orders.length },
-            "shopify poll fetched orders",
-          );
-        }
+        await pollShop(shop.shop_domain);
       } catch (err) {
         logger.error({ err, shop: shop.shop_domain }, "shopify poll failed");
         await db.insert(schema.ingestion_log).values({
