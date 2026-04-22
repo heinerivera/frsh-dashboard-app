@@ -85,7 +85,13 @@ export default function App() {
         <TooltipProvider>
           <Toaster />
           <Switch>
-            <Route path="/login">{clerkEnabled ? <Login /> : <Router />}</Route>
+            {/* `nest` matches /login AND any sub-path (/login/factor-one,
+                /login/reset-password-email-code, etc.). Clerk's <SignIn />
+                drives those sub-paths internally via routing="path"; without
+                `nest` wouter's exact-match sent mid-flow users to our 404. */}
+            <Route path="/login" nest>
+              {clerkEnabled ? <Login /> : <Router />}
+            </Route>
             <Route>
               {clerkEnabled ? (
                 <RequireSignedIn>
