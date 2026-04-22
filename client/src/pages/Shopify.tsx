@@ -112,24 +112,36 @@ export default function Shopify() {
   const apiUrl = import.meta.env.VITE_API_URL;
 
   // Pull connection state from the server on mount + whenever the URL's
-  // `?connected=` param is present (post-OAuth bounce).
+  // `?connected=` param is present (post-OAuth bounce). The status endpoint
+  // is gated by requireAuth so we attach the Clerk JWT before calling it —
+  // without it the server 401s and we render "Not Connected" despite a
+  // live install in the DB.
   useEffect(() => {
     if (!apiUrl) return;
     const ctrl = new AbortController();
-    fetch(`${apiUrl}/api/shopify/oauth/status`, {
-      credentials: "include",
-      signal: ctrl.signal,
-    })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then((body: { enabled: boolean; data: Array<{ shop_domain: string; last_poll_at: string | null }> }) => {
+    (async () => {
+      const headers: Record<string, string> = {};
+      const token = await window.Clerk?.session?.getToken().catch(() => null);
+      if (token) headers.Authorization = `Bearer ${token}`;
+      try {
+        const r = await fetch(`${apiUrl}/api/shopify/oauth/status`, {
+          credentials: "include",
+          signal: ctrl.signal,
+          headers,
+        });
+        if (!r.ok) return;
+        const body = (await r.json()) as {
+          enabled: boolean;
+          data: Array<{ shop_domain: string; last_poll_at: string | null }>;
+        };
         const shop = body.data[0];
         if (shop) {
           setConnected(true);
           setStoreDomain(shop.shop_domain);
           setLastSync(shop.last_poll_at);
         }
-      })
-      .catch(() => { /* swallow network/abort errors */ });
+      } catch { /* swallow network/abort errors */ }
+    })();
 
     // Post-OAuth success bounce sets `?connected=<shop>` — show a toast.
     const params = new URLSearchParams(window.location.search);

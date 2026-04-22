@@ -32,10 +32,26 @@ async function startServer() {
   // ─── Security + observability ────────────────────────────────────────
   app.set("trust proxy", 1);
   app.use(helmet());
+  // CORS — explicit allowedHeaders so browser preflights accept the
+  // `Authorization` bearer token the SPA sends from a different origin
+  // in dev (Vite on :3001, API on :3000). `optionsSuccessStatus: 204`
+  // keeps the preflight response tidy. `credentials: true` is required
+  // for the Clerk session cookie path.
   app.use(
     cors({
       origin: corsOrigins.length > 0 ? corsOrigins : false,
       credentials: true,
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+      allowedHeaders: [
+        "Authorization",
+        "Content-Type",
+        "X-Requested-With",
+        "X-Shopify-Hmac-Sha256",
+        "X-Shopify-Topic",
+        "X-Shopify-Shop-Domain",
+      ],
+      optionsSuccessStatus: 204,
+      maxAge: 600,
     }),
   );
   app.use(requestLogger);

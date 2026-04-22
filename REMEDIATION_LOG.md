@@ -329,3 +329,68 @@ gating covers Shopify OAuth install+callback for now; finer-grained roles
   - Clerk dashboard → **Users** → create the first admin user, then set `publicMetadata.role = "admin"` on their record. Without this, the Shopify OAuth install/callback will 403 even for a signed-in user.
   - Clerk dashboard → **User & Authentication** → pick the sign-in methods (email+password / magic link / social). The frontend SignIn component reflects whatever's configured — no code change needed.
 - [x] Spec's `/api/auth/signup|login|logout` **not built** — Clerk owns those flows. `/api/auth/me` is the only custom auth endpoint.
+
+## Phase 11a — Stabilization Pass (2026-04-20 → 2026-04-21)
+A live install of `frsh-dev.myshopify.com` on 2026-04-20 surfaced four
+issues that were invisible in unit tests. All fixed before touching Phase
+13. Integration reverified live — dashboard shows "Connected" with real
+data flowing.
+
+- [x] **UI status fetch was anonymous** (`client/src/pages/Shopify.tsx`).
+  `GET /api/shopify/oauth/status` is gated by `requireAuth`, but the
+  frontend was calling it without a Bearer token, so Clerk returned 401
+  and the UI stayed on "Not Connected" even though the DB had a fresh
+  install (`installed_at=2026-04-20 18:21:52`, `uninstalled_at=null`).
+  The `useEffect` now awaits `window.Clerk?.session?.getToken()` and
+  attaches `Authorization: Bearer …` before the fetch — same pattern
+  `ApiDataSource` already uses.
+- [x] **ERR_HTTP_HEADERS_SENT noise** (`server/middleware/errorHandler.ts`).
+  When an OAuth handler had already called `res.redirect()` and a
+  downstream error reached the error handler, `res.status().json()`
+  threw because headers were already sent. Added a `res.headersSent`
+  short-circuit that logs the second-order error and forwards the
+  original to Express's default finalizer via `next(err)`.
+- [x] **OAuth callback now idempotent** (`server/integrations/shopify/oauth.ts`).
+  Browser retry / dev-tunnel replay / StrictMode-style double-fire was
+  hitting the callback twice with the same code, and Shopify's second
+  response was "authorization code already used" → 403 to the user.
+  Added an in-memory `Map<state, {shop, ts}>` with a 5-minute TTL.
+  After a successful install the state nonce is marked completed; a
+  replayed callback with the same state short-circuits straight to the
+  success redirect without re-exchanging the code. The map is swept
+  lazily once it exceeds 200 entries — no timer, no memory leak.
+- [x] **CORS blocking the SPA** (`server/lib/env.ts`, `server/index.ts`).
+  Root cause: dev allowlist was `[localhost:5173, localhost:3000,
+  127.0.0.1:5173]`. Our `vite.config.ts` sets `port: 3000` with
+  `strictPort: false`, so when the API owns 3000 Vite bumps to 3001 —
+  which the CORS middleware rejected. Added `localhost:3001` +
+  `127.0.0.1:{3000,3001}` to the dev default. Also made the `cors()`
+  config explicit instead of relying on the package's reflection
+  defaults: `allowedHeaders: ["Authorization", "Content-Type",
+  "X-Requested-With", "X-Shopify-Hmac-Sha256", "X-Shopify-Topic",
+  "X-Shopify-Shop-Domain"]`, `methods: [GET, POST, PUT, PATCH, DELETE,
+  OPTIONS]`, `optionsSuccessStatus: 204`, `maxAge: 600`. `credentials:
+  true` retained for the Clerk session-cookie fallback.
+- [x] **Protected Customer Data scope documented**
+  (`server/integrations/shopify/register-webhooks.ts`, `.env.example`,
+  `README.md`). During the live install, three webhook registrations
+  failed with `403 This topic requires approved access to protected
+  customer data`: `orders/create`, `orders/updated`, `orders/cancelled`.
+  `products/update` + `inventory_levels/update` register without PCD
+  approval, so the install partially works in dev. Added a
+  `TODO(phase 11a → production)` comment above the `TOPICS` list
+  pointing at the Shopify Partners approval flow, a matching note under
+  `SHOPIFY_SCOPES` in `.env.example`, and a new "Shopify — Protected
+  Customer Data approval" section in the README linking
+  <https://shopify.dev/docs/apps/launch/protected-customer-data>.
+- [x] `pnpm exec tsc --noEmit` clean. `pnpm test` 44/44 passing.
+- [ ] **Open items from this pass (not blocking 11a):**
+  - Post-OAuth redirect bug — the `?connected=<shop>` bounce sometimes
+    lands on the SPA but the toast fires twice in dev (StrictMode).
+    Small cosmetic issue; not yet triaged.
+  - `Cannot read properties of null (reading 'tokenType')` logged as
+    `"clerk auth failed"` at warn level on unauthenticated status calls.
+    Previous bullet's UI fix removes the most common source; any
+    remaining noise is benign (no-token requests reaching `requireAuth`).
+  - Request PCD approval from Shopify before production deploy so the
+    three `orders/*` webhooks register.

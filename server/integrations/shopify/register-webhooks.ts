@@ -2,6 +2,14 @@ import { env } from "../../lib/env";
 import { logger } from "../../lib/logger";
 import { registerWebhook, type ShopCredentials } from "./shopify-api";
 
+// TODO(phase 11a → production): Request "Protected Customer Data" approval
+// in the Shopify Partners dashboard before enabling this in production.
+// Without approval the three `orders/*` topics below fail registration with
+// HTTP 403 "This topic requires approved access to protected customer data".
+// Products/inventory webhooks register fine without it, so the install
+// succeeds but order events silently don't flow. Approval request lives
+// under App setup → "Protected customer data access".
+// Docs: https://shopify.dev/docs/apps/launch/protected-customer-data
 const TOPICS = [
   "orders/create",
   "orders/updated",

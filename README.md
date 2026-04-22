@@ -109,6 +109,24 @@ server/
 - `ShopifyOrder.total` must equal the sum of `items[].price` (enforced by
   `.refine()` in `shared/schemas/shopify.ts`). The demo data obeys this.
 
+## Shopify — Protected Customer Data approval
+
+The Phase 11a Shopify integration requests the `read_orders` scope, which
+Shopify classifies as **Protected Customer Data (PCD)**. Without PCD
+approval from Shopify Partners, the install still succeeds but three
+webhook registrations fail with HTTP 403:
+
+- `orders/create`
+- `orders/updated`
+- `orders/cancelled`
+
+`products/update` and `inventory_levels/update` register without approval,
+so the integration partially works in dev. Before shipping to production,
+request PCD access in Shopify Partners → App setup → *Protected customer
+data access*. See the TODO in
+`server/integrations/shopify/register-webhooks.ts` and Shopify's docs:
+<https://shopify.dev/docs/apps/launch/protected-customer-data>.
+
 ## What Prompt 2 will add
 
 - A real Express/Postgres backend with auth.

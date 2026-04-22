@@ -68,10 +68,24 @@ function parseEnv() {
 
 export const env = parseEnv();
 
+// Dev allowlist covers the ports Vite is likely to land on:
+//   - 5173 (Vite's own default)
+//   - 3000 (our vite.config.ts override — same-origin when API is elsewhere)
+//   - 3001 (fallback when 3000 is taken by the API, since strictPort: false
+//     in vite.config.ts lets Vite bump to the next free port)
+// Plus the 127.0.0.1 aliases so Safari/curl variants work too. In
+// production this falls back to [] unless ALLOWED_ORIGINS is set explicitly.
 export const corsOrigins: string[] =
   env.ALLOWED_ORIGINS?.split(",").map((s) => s.trim()).filter(Boolean) ??
   (env.NODE_ENV === "development"
-    ? ["http://localhost:5173", "http://localhost:3000", "http://127.0.0.1:5173"]
+    ? [
+        "http://localhost:5173",
+        "http://localhost:3000",
+        "http://localhost:3001",
+        "http://127.0.0.1:5173",
+        "http://127.0.0.1:3000",
+        "http://127.0.0.1:3001",
+      ]
     : []);
 
 // Shopify is "enabled" only when all four secrets are present. The OAuth +

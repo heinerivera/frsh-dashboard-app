@@ -4,7 +4,20 @@ import { ApiError } from "../lib/errors";
 import { env } from "../lib/env";
 import { logger } from "../lib/logger";
 
-export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
+export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
+  // If a response was already started (e.g. a handler called res.redirect
+  // and then a downstream middleware threw), writing again produces
+  // ERR_HTTP_HEADERS_SENT. Log the second-order error and hand the
+  // original off to Express's default finalizer, which will just close
+  // the socket.
+  if (res.headersSent) {
+    logger.error(
+      { err, path: req.path },
+      "error thrown after response headers sent — dropping",
+    );
+    return next(err);
+  }
+
   if (err instanceof ZodError) {
     res.status(400).json({
       error: "validation_failed",

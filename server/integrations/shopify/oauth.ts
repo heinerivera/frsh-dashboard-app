@@ -22,6 +22,42 @@ export const oauthRouter = Router();
 
 const shopDomainRe = /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/;
 
+// Dedupe cache for completed OAuth callbacks. Keyed by the `state` nonce
+// (unique per install attempt). Shopify returns "authorization code
+// already used" if we exchange the same code twice, so a retry of the
+// callback URL (browser refresh, dev-tunnel retry, React StrictMode
+// double-fire via a hash change) would otherwise surface as a 403 to the
+// user. We remember recently-finished states for 5 minutes and redirect
+// straight to the success page instead of re-running the install.
+const CALLBACK_DEDUPE_TTL_MS = 5 * 60_000;
+const completedCallbackStates = new Map<
+  string,
+  { shop: string; ts: number }
+>();
+
+function lookupCompletedState(
+  state: string,
+): { shop: string; ts: number } | null {
+  const entry = completedCallbackStates.get(state);
+  if (!entry) return null;
+  if (Date.now() - entry.ts > CALLBACK_DEDUPE_TTL_MS) {
+    completedCallbackStates.delete(state);
+    return null;
+  }
+  return entry;
+}
+
+function markCallbackCompleted(state: string, shop: string): void {
+  // Occasional sweep — keeps the map bounded without a timer.
+  if (completedCallbackStates.size > 200) {
+    const cutoff = Date.now() - CALLBACK_DEDUPE_TTL_MS;
+    completedCallbackStates.forEach((v, k) => {
+      if (v.ts < cutoff) completedCallbackStates.delete(k);
+    });
+  }
+  completedCallbackStates.set(state, { shop, ts: Date.now() });
+}
+
 function requireShopifyEnabled() {
   if (!shopifyEnabled) {
     throw new ApiError(
@@ -85,6 +121,21 @@ oauthRouter.get("/callback", requireRole("admin"), async (req, res, next) => {
       throw badRequest("Invalid shop domain on callback");
     }
 
+    // Idempotency short-circuit: if this state was already fully processed
+    // recently, skip the re-exchange and just redirect to success. Covers
+    // browser retry / double-fire on the callback URL.
+    const alreadyDone = lookupCompletedState(params.state);
+    if (alreadyDone && alreadyDone.shop === params.shop) {
+      logger.info(
+        { shop: params.shop },
+        "Shopify OAuth callback replay — redirecting without re-exchange",
+      );
+      const dest = new URL("/shopify", env.APP_URL);
+      dest.searchParams.set("connected", params.shop);
+      res.redirect(dest.toString());
+      return;
+    }
+
     const savedNonce = req.session.shopifyOAuthState?.[params.shop];
     if (!savedNonce || savedNonce !== params.state) {
       throw new ApiError(403, "OAuth state/nonce mismatch — request rejected");
@@ -145,6 +196,10 @@ oauthRouter.get("/callback", requireRole("admin"), async (req, res, next) => {
     });
 
     logger.info({ shop: params.shop }, "Shopify install complete");
+
+    // Mark this state as handled so a replayed callback redirects
+    // straight to success instead of re-exchanging the (now spent) code.
+    markCallbackCompleted(params.state, params.shop);
 
     // Redirect user back to the frontend /shopify page.
     const dest = new URL("/shopify", env.APP_URL);
