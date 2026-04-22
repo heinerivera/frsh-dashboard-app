@@ -1,6 +1,6 @@
 import axios from "axios";
 import { z } from "zod";
-import type { DataSource, DataSnapshot } from "../DataSource";
+import type { DataSource, DataSnapshot, FilterParams } from "../DataSource";
 import {
   Product,
   SizeRow,
@@ -77,18 +77,25 @@ export class ApiDataSource implements DataSource {
     return this.wrap(parsed.data, parsed.provenance);
   }
 
-  async getInventory(): Promise<DataSnapshot<InventoryRow>> {
-    const res = await this.client.get("/api/inventory");
+  async getInventory(filters?: FilterParams): Promise<DataSnapshot<InventoryRow>> {
+    const res = await this.client.get("/api/inventory", {
+      params: serializeFilters(filters),
+    });
     const parsed = envelope(InventoryRow).parse(res.data);
     return this.wrap(parsed.data, parsed.provenance);
   }
 
-  async getShopifyOrders(): Promise<DataSnapshot<ShopifyOrder>> {
+  async getShopifyOrders(filters?: FilterParams): Promise<DataSnapshot<ShopifyOrder>> {
     // Per design constraint: source-agnostic route with a filter.
     const res = await this.client.get("/api/orders", {
-      params: { source: "shopify" as DataSourceType },
+      params: { source: "shopify" as DataSourceType, ...serializeFilters(filters) },
     });
     const parsed = envelope(ShopifyOrder).parse(res.data);
     return this.wrap(parsed.data, parsed.provenance);
   }
+}
+
+function serializeFilters(f?: FilterParams): Record<string, string> | undefined {
+  if (!f) return undefined;
+  return { from: f.from.toISOString(), to: f.to.toISOString() };
 }

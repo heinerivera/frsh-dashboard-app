@@ -35,6 +35,8 @@ export class DemoDataSource implements DataSource {
     return snapshot(DEMO_SIZE_MATRIX);
   }
 
+  // Demo data is time-invariant — filter params are accepted for interface
+  // uniformity with the live API source but ignored here.
   async getInventory(): Promise<DataSnapshot<InventoryRow>> {
     if (import.meta.env.DEV) DEMO_INVENTORY.forEach((r) => InventoryRow.parse(r));
     return snapshot(DEMO_INVENTORY);

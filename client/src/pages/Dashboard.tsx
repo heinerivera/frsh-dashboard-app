@@ -13,6 +13,8 @@ import { DEFAULT_EUR_USD, formatEUR, formatUSD, formatPct } from "@/lib/currency
 import { computeStats, grossMarginPct } from "@shared/stats";
 import { tooltipStyle } from "@/lib/chartStyles";
 import StatusBadge from "@/components/StatusBadge";
+import { DateRangePicker } from "@/components/DateRangePicker";
+import { useFilters } from "@/contexts/FilterContext";
 
 const PIE_COLORS = [NEON.blue, NEON.green, NEON.pink, NEON.yellow, NEON.purple, NEON.orange];
 
@@ -28,6 +30,7 @@ function freshnessLabel(iso: string | undefined): string {
 
 export default function Dashboard() {
   const [activeTab, setActiveTab] = useState<"overview" | "orders" | "inventory" | "integrations">("overview");
+  const { from, to, setRange } = useFilters();
   const { data: products, provenance } = useProducts();
   const { data: sizeMatrix } = useSizeMatrix();
   const { data: inventory } = useInventory();
@@ -110,6 +113,7 @@ export default function Dashboard() {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <DateRangePicker value={{ from, to }} onChange={setRange} />
             <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs"
               style={{ background: "rgba(0,212,255,0.08)", border: "1px solid rgba(0,212,255,0.18)", color: NEON.blue, fontFamily: "'IBM Plex Mono', monospace" }}>
               <div className="w-1.5 h-1.5 rounded-full" style={{ background: NEON.blue }} />

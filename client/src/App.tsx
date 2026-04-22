@@ -2,6 +2,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Route, Switch, useLocation } from "wouter";
 import { ThemeProvider } from "./contexts/ThemeContext";
+import { FilterProvider } from "./contexts/FilterContext";
 import Sidebar from "./components/Sidebar";
 import Dashboard from "./pages/Dashboard";
 import Catalog from "./pages/Catalog";
@@ -80,21 +81,23 @@ function RequireSignedIn({ children }: { children: React.ReactNode }) {
 export default function App() {
   return (
     <ThemeProvider defaultTheme="light" switchable>
-      <TooltipProvider>
-        <Toaster />
-        <Switch>
-          <Route path="/login">{clerkEnabled ? <Login /> : <Router />}</Route>
-          <Route>
-            {clerkEnabled ? (
-              <RequireSignedIn>
+      <FilterProvider>
+        <TooltipProvider>
+          <Toaster />
+          <Switch>
+            <Route path="/login">{clerkEnabled ? <Login /> : <Router />}</Route>
+            <Route>
+              {clerkEnabled ? (
+                <RequireSignedIn>
+                  <Router />
+                </RequireSignedIn>
+              ) : (
                 <Router />
-              </RequireSignedIn>
-            ) : (
-              <Router />
-            )}
-          </Route>
-        </Switch>
-      </TooltipProvider>
+              )}
+            </Route>
+          </Switch>
+        </TooltipProvider>
+      </FilterProvider>
     </ThemeProvider>
   );
 }

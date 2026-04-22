@@ -10,10 +10,13 @@ import { NEON } from "@/lib/constants";
 import { DEFAULT_EUR_USD, formatUSD, formatPct } from "@/lib/currency";
 import { computeStats, grossMarginPct } from "@shared/stats";
 import { tooltipStyle } from "@/lib/chartStyles";
+import { DateRangePicker } from "@/components/DateRangePicker";
+import { useFilters } from "@/contexts/FilterContext";
 
 const PIE_COLORS = [NEON.blue, NEON.green, NEON.pink, NEON.yellow, NEON.purple, NEON.orange];
 
 export default function Analytics() {
+  const { from, to, setRange } = useFilters();
   const { data: products } = useProducts();
   const { data: sizeMatrix } = useSizeMatrix();
   const { data: inventory } = useInventory();
@@ -76,13 +79,16 @@ export default function Analytics() {
   return (
     <div className="flex flex-col min-h-screen bg-background">
       {/* Header */}
-      <div className="bg-card border-b border-border px-6 py-5">
-        <h1 className="text-2xl font-bold text-foreground" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
-          Analytics
-        </h1>
-        <p className="text-sm text-muted-foreground mt-0.5" style={{ fontFamily: "'Inter', sans-serif" }}>
-          2026 Collection — Production & Performance Insights
-        </p>
+      <div className="bg-card border-b border-border px-6 py-5 flex items-center justify-between flex-wrap gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
+            Analytics
+          </h1>
+          <p className="text-sm text-muted-foreground mt-0.5" style={{ fontFamily: "'Inter', sans-serif" }}>
+            Production & Performance Insights
+          </p>
+        </div>
+        <DateRangePicker value={{ from, to }} onChange={setRange} />
       </div>
 
       <div className="px-6 py-5 space-y-6">

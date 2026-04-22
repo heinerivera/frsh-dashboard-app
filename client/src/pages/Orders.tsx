@@ -5,6 +5,8 @@ import { NEON } from "@/lib/constants";
 import { DEFAULT_EUR_USD, formatEUR, formatUSD } from "@/lib/currency";
 import { computeStats } from "@shared/stats";
 import StatusBadge from "@/components/StatusBadge";
+import { DateRangePicker } from "@/components/DateRangePicker";
+import { useFilters } from "@/contexts/FilterContext";
 import { Package, Clock, CheckCircle, Truck } from "lucide-react";
 
 const ALL_STATUSES = ["All", "Awaiting Shipment", "In Production", "Ordered", "Pending", "Delivered"];
@@ -18,6 +20,7 @@ export default function Orders() {
   const [orderFilter, setOrderFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
   const [sortBy, setSortBy] = useState<"ref" | "cost" | "ordered">("ref");
+  const { from, to, setRange } = useFilters();
 
   const distinctOrders = useMemo(() => {
     const set = new Set(inventory.map((r) => String(r.order_number)));
@@ -76,13 +79,16 @@ export default function Orders() {
   return (
     <div className="flex flex-col min-h-screen bg-background">
       {/* Header */}
-      <div className="bg-card border-b border-border px-6 py-5">
-        <h1 className="text-2xl font-bold text-foreground" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
-          Purchase Orders
-        </h1>
-        <p className="text-sm text-muted-foreground mt-0.5" style={{ fontFamily: "'Inter', sans-serif" }}>
-          {inventory.length} lines · {stats.totalOrdered.toLocaleString()} units ordered
-        </p>
+      <div className="bg-card border-b border-border px-6 py-5 flex items-center justify-between flex-wrap gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
+            Purchase Orders
+          </h1>
+          <p className="text-sm text-muted-foreground mt-0.5" style={{ fontFamily: "'Inter', sans-serif" }}>
+            {inventory.length} lines · {stats.totalOrdered.toLocaleString()} units ordered
+          </p>
+        </div>
+        <DateRangePicker value={{ from, to }} onChange={setRange} />
       </div>
 
       <div className="px-6 py-5 space-y-5">
