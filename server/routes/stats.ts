@@ -1,6 +1,8 @@
 import { Router } from "express";
+import { and, gte, lte } from "drizzle-orm";
 import { getDb, schema } from "../db";
 import { num } from "./_envelope";
+import { parseDateRange } from "./_dateRange";
 import { computeStats } from "@shared/stats";
 import { DEFAULT_EUR_USD } from "@shared/fx";
 import type {
@@ -15,8 +17,12 @@ export const statsRouter = Router();
 
 const EMPTY_CHANNELS = { pr_store: 0, web: 0, madrid: 0 };
 
-statsRouter.get("/", async (_req, res, next) => {
+statsRouter.get("/", async (req, res, next) => {
   try {
+    // Date range scopes only the sales aggregation (-> channel_sales on
+    // each inventory row). Product catalog, size matrix, and purchase-order
+    // rows are time-invariant snapshots — the filter has no meaning for them.
+    const { from, to } = parseDateRange(req.query);
     const db = getDb();
 
     const [productRows, sizeRows, poiRows, locs, salesRows] = await Promise.all([
@@ -30,7 +36,13 @@ statsRouter.get("/", async (_req, res, next) => {
           location_id: schema.sales.location_id,
           quantity: schema.sales.quantity,
         })
-        .from(schema.sales),
+        .from(schema.sales)
+        .where(
+          and(
+            gte(schema.sales.sold_at, from),
+            lte(schema.sales.sold_at, to),
+          ),
+        ),
     ]);
 
     const products: Product[] = productRows.map((r) => ({
