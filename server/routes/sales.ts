@@ -1,8 +1,9 @@
 import { Router } from "express";
 import { z } from "zod";
-import { and, eq, desc } from "drizzle-orm";
+import { and, eq, desc, gte, lte } from "drizzle-orm";
 import { getDb, schema } from "../db";
 import { buildProvenance, num } from "./_envelope";
+import { parseDateRange } from "./_dateRange";
 import { DataSourceType } from "@shared/schemas";
 
 export const salesRouter = Router();
@@ -17,13 +18,17 @@ const query = z.object({
 salesRouter.get("/", async (req, res, next) => {
   try {
     const { source, location, sku, limit } = query.parse(req.query);
+    const { from, to } = parseDateRange(req.query);
     const db = getDb();
 
     const locs = await db.select().from(schema.locations);
     const locByCode = new Map(locs.map((l) => [l.code, l.id]));
     const codeByLocId = new Map(locs.map((l) => [l.id, l.code]));
 
-    const filters = [];
+    const filters = [
+      gte(schema.sales.sold_at, from),
+      lte(schema.sales.sold_at, to),
+    ];
     if (source) filters.push(eq(schema.sales.source, source));
     if (sku) filters.push(eq(schema.sales.sku, sku));
     if (location) {

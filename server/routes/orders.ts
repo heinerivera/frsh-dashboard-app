@@ -1,7 +1,9 @@
 import { Router } from "express";
 import { z } from "zod";
+import { and, gte, lte } from "drizzle-orm";
 import { getDb, schema } from "../db";
 import { buildProvenance, num } from "./_envelope";
+import { parseDateRange } from "./_dateRange";
 import { badRequest } from "../lib/errors";
 import type { ShopifyOrder } from "@shared/schemas";
 
@@ -23,10 +25,22 @@ ordersRouter.get("/", async (req, res, next) => {
       );
     }
 
+    const { from, to } = parseDateRange(req.query);
     const db = getDb();
 
+    // Orders with null ordered_at are excluded — an undated order can't
+    // belong to any range. Items are pulled whole and joined in-memory
+    // against the filtered order set below.
     const [orders, items] = await Promise.all([
-      db.select().from(schema.shopify_orders_raw),
+      db
+        .select()
+        .from(schema.shopify_orders_raw)
+        .where(
+          and(
+            gte(schema.shopify_orders_raw.ordered_at, from),
+            lte(schema.shopify_orders_raw.ordered_at, to),
+          ),
+        ),
       db.select().from(schema.shopify_order_items_raw),
     ]);
 

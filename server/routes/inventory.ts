@@ -3,6 +3,7 @@ import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "../db";
 import { buildProvenance } from "./_envelope";
+import { parseDateRange } from "./_dateRange";
 import { OrderStatus } from "@shared/schemas";
 import type { InventoryRow, SalesChannel } from "@shared/schemas";
 
@@ -18,6 +19,11 @@ const EMPTY_CHANNELS = { pr_store: 0, web: 0, madrid: 0 };
 inventoryRouter.get("/", async (req, res, next) => {
   try {
     const { order } = query.parse(req.query);
+    // Inventory is a current-snapshot view — stock-on-hand has no
+    // meaningful notion of "as of a past date" yet. We still validate
+    // `from`/`to` so the frontend FilterContext can pass them uniformly
+    // without 400s, and so bad input fails loudly at this edge.
+    parseDateRange(req.query);
     const db = getDb();
 
     const items = order

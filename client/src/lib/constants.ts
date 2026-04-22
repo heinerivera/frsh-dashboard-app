@@ -17,12 +17,6 @@ export const categoryColors: Record<string, string> = {
   Knitwear: NEON.green,
 };
 
-export const APP_SETTINGS = {
-  reorderAlertPct: 0.3,
-  orderNumbers: [2120, 2121],
-  season: "2026 — SS26 / FW26",
-} as const;
-
 // Current-user display for the sidebar. When auth lands in Prompt 2 this
 // will come from the session; until then it's configurable via env.
 export const CURRENT_USER = {

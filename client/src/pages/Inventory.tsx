@@ -6,13 +6,22 @@ import { NEON } from "@/lib/constants";
 import { DEFAULT_EUR_USD, formatUSD } from "@/lib/currency";
 import { computeStats } from "@shared/stats";
 import StatusBadge from "@/components/StatusBadge";
+import { DateRangePicker } from "@/components/DateRangePicker";
+import { useFilters } from "@/contexts/FilterContext";
 
 export default function Inventory() {
   const { data: inventory } = useInventory();
   const { data: products } = useProducts();
   const { data: sizeMatrix } = useSizeMatrix();
+  const { from, to, setRange } = useFilters();
   const [filter, setFilter] = useState<"all" | "received" | "pending" | "sold">("all");
-  const [orderFilter, setOrderFilter] = useState<"all" | "2121" | "2120">("all");
+  const [orderFilter, setOrderFilter] = useState<string>("all");
+
+  const distinctOrders = useMemo(() => {
+    const set = new Set(inventory.map((r) => String(r.order_number)));
+    return Array.from(set).sort();
+  }, [inventory]);
+  const orderTabs = useMemo(() => ["all", ...distinctOrders], [distinctOrders]);
 
   const stats = useMemo(
     () => computeStats(products, sizeMatrix, inventory, { eurToUsd: DEFAULT_EUR_USD }),
@@ -52,13 +61,16 @@ export default function Inventory() {
   return (
     <div className="flex flex-col min-h-screen bg-background">
       {/* Header */}
-      <div className="bg-card border-b border-border px-6 py-5">
-        <h1 className="text-2xl font-bold text-foreground" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
-          Inventory & Fulfillment Tracker
-        </h1>
-        <p className="text-sm text-muted-foreground mt-0.5" style={{ fontFamily: "'Inter', sans-serif" }}>
-          Orders 2120 & 2121 · {inventory.length} lines · Stock snapshot
-        </p>
+      <div className="bg-card border-b border-border px-6 py-5 flex items-center justify-between flex-wrap gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
+            Inventory & Fulfillment Tracker
+          </h1>
+          <p className="text-sm text-muted-foreground mt-0.5" style={{ fontFamily: "'Inter', sans-serif" }}>
+            {inventory.length} lines · Stock snapshot
+          </p>
+        </div>
+        <DateRangePicker value={{ from, to }} onChange={setRange} />
       </div>
 
       <div className="px-6 py-5 space-y-5">
@@ -78,7 +90,7 @@ export default function Inventory() {
         {/* Filters */}
         <div className="flex gap-3 flex-wrap items-center">
           <div className="flex rounded-md border border-border overflow-hidden">
-            {(["all", "2121", "2120"] as const).map((o) => (
+            {orderTabs.map((o) => (
               <button key={o} onClick={() => setOrderFilter(o)}
                 className="px-3 py-2 text-xs font-medium transition-colors"
                 style={{

@@ -17,6 +17,8 @@ import { useProducts, useShopifyOrders } from "@/data/hooks";
 import { DEMO_ORCHESTRATOR_LOGS, DEMO_REVENUE_TREND } from "@shared/demoData";
 import { NEON } from "@/lib/constants";
 import { DEFAULT_EUR_USD, formatUSD, formatPct } from "@/lib/currency";
+import { DateRangePicker } from "@/components/DateRangePicker";
+import { useFilters } from "@/contexts/FilterContext";
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 export interface OrderFinancials {
@@ -89,6 +91,7 @@ function NeonTooltip({ active, payload, label }: { active?: boolean; payload?: A
 
 // ─── MAIN COMPONENT ───────────────────────────────────────────────────────────
 export default function Shopify() {
+  const { from, to, setRange } = useFilters();
   const { data: products } = useProducts();
   const { data: orders } = useShopifyOrders();
 
@@ -267,21 +270,24 @@ export default function Shopify() {
               </p>
             </div>
           </div>
-          {connected && (
-            <div className="flex items-center gap-2">
-              <button onClick={handleSync} disabled={syncing}
-                className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all"
-                style={{ background: "rgba(0,212,255,0.08)", color: NEON.blue, border: "1px solid rgba(0,212,255,0.2)", fontFamily: "'Inter', sans-serif" }}>
-                <RefreshCw size={14} className={syncing ? "animate-spin" : ""} />
-                {syncing ? "Syncing…" : "Sync Now"}
-              </button>
-              <a href={`https://${storeDomain}/admin`} target="_blank" rel="noopener noreferrer"
-                className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium"
-                style={{ background: "rgba(150,191,72,0.08)", color: "#96BF48", border: "1px solid rgba(150,191,72,0.2)", fontFamily: "'Inter', sans-serif" }}>
-                <ExternalLink size={14} /> Open Shopify
-              </a>
-            </div>
-          )}
+          <div className="flex items-center gap-2 flex-wrap">
+            <DateRangePicker value={{ from, to }} onChange={setRange} />
+            {connected && (
+              <>
+                <button onClick={handleSync} disabled={syncing}
+                  className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all"
+                  style={{ background: "rgba(0,212,255,0.08)", color: NEON.blue, border: "1px solid rgba(0,212,255,0.2)", fontFamily: "'Inter', sans-serif" }}>
+                  <RefreshCw size={14} className={syncing ? "animate-spin" : ""} />
+                  {syncing ? "Syncing…" : "Sync Now"}
+                </button>
+                <a href={`https://${storeDomain}/admin`} target="_blank" rel="noopener noreferrer"
+                  className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium"
+                  style={{ background: "rgba(150,191,72,0.08)", color: "#96BF48", border: "1px solid rgba(150,191,72,0.2)", fontFamily: "'Inter', sans-serif" }}>
+                  <ExternalLink size={14} /> Open Shopify
+                </a>
+              </>
+            )}
+          </div>
         </div>
         {connected && (
           <div className="flex gap-1 mt-5 overflow-x-auto">

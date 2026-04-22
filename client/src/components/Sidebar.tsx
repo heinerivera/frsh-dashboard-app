@@ -10,6 +10,7 @@ import {
 import { useTheme } from "@/contexts/ThemeContext";
 import { FRSH_LOGO_URL, NEON } from "@/lib/data";
 import { CURRENT_USER } from "@/lib/constants";
+import { useShopifyOrders } from "@/data/hooks";
 import { UserButton, useUser } from "@clerk/clerk-react";
 
 const clerkEnabled = !!import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
@@ -50,6 +51,7 @@ export default function Sidebar() {
   const [location, navigate] = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const { theme, toggleTheme } = useTheme();
+  const { data: shopifyOrders } = useShopifyOrders();
 
   return (
     <aside
@@ -76,26 +78,14 @@ export default function Sidebar() {
           {!collapsed && (
             <div className="overflow-hidden">
               <div className="font-bold text-base leading-tight" style={{ color: NEON.blue, fontFamily: "'Space Grotesk', sans-serif", textShadow: `0 0 12px ${NEON.blue}60` }}>
-                frsh.
+                FRSH Co.
               </div>
               <div className="text-[10px] leading-tight" style={{ color: "rgba(0,212,255,0.4)", fontFamily: "'IBM Plex Mono', monospace" }}>
-                ORDERS 2120 · 2121
+                ORDERS · {shopifyOrders.length}
               </div>
             </div>
           )}
         </div>
-
-        {/* Season badge */}
-        {!collapsed && (
-          <div className="mx-3 mt-3 mb-1 px-3 py-1.5 rounded-lg" style={{ background: "rgba(0,212,255,0.05)", border: "1px solid rgba(0,212,255,0.1)" }}>
-            <div className="text-[10px] uppercase tracking-widest" style={{ color: "rgba(0,212,255,0.4)", fontFamily: "'IBM Plex Mono', monospace" }}>
-              Season
-            </div>
-            <div className="text-xs font-semibold mt-0.5" style={{ color: "rgba(240,244,255,0.8)", fontFamily: "'Space Grotesk', sans-serif" }}>
-              SS26 / FW26
-            </div>
-          </div>
-        )}
 
         {/* Nav */}
         <nav className="flex-1 px-2 py-3 space-y-0.5 overflow-y-auto">

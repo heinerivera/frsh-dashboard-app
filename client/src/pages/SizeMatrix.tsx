@@ -79,7 +79,7 @@ export default function SizeMatrix() {
               Size Matrix
             </h1>
             <p className="text-sm text-muted-foreground mt-0.5" style={{ fontFamily: "'Inter', sans-serif" }}>
-              Orders 2120 & 2121 · {sizeMatrix.length} color variants · {grandTotal.toLocaleString()} total units
+              {sizeMatrix.length} color variants · {grandTotal.toLocaleString()} total units
             </p>
           </div>
           <div className="flex gap-2 items-center flex-wrap">
