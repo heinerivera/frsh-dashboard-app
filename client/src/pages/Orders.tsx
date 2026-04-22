@@ -74,7 +74,7 @@ export default function Orders() {
           Purchase Orders
         </h1>
         <p className="text-sm text-muted-foreground mt-0.5" style={{ fontFamily: "'Inter', sans-serif" }}>
-          Orders 2120 & 2121 · {inventory.length} lines · {stats.totalOrdered.toLocaleString()} units ordered
+          {inventory.length} lines · {stats.totalOrdered.toLocaleString()} units ordered
         </p>
       </div>
 

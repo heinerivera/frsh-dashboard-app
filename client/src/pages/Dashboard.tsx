@@ -107,9 +107,6 @@ export default function Dashboard() {
               <h1 className="text-2xl font-bold" style={{ color: NEON.blue, fontFamily: "'Space Grotesk', sans-serif", textShadow: `0 0 20px ${NEON.blue}60` }}>
                 FRSH CO. Dashboard
               </h1>
-              <p className="text-sm mt-0.5" style={{ color: "rgba(240,244,255,0.5)", fontFamily: "'IBM Plex Mono', monospace" }}>
-                Orders 2120 & 2121 · 2026 Production · SS26 / FW26
-              </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -247,7 +244,7 @@ export default function Dashboard() {
           <div className="bg-card rounded-xl border border-border overflow-hidden animate-fade-up">
             <div className="px-5 py-4 border-b border-border flex items-center justify-between">
               <div className="text-sm font-semibold text-foreground" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
-                Order Lines — 2120 & 2121
+                Order Lines
               </div>
               <div className="text-xs text-muted-foreground" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>
                 {inventory.length} lines · {stats.totalOrdered.toLocaleString()} units

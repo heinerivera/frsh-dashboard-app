@@ -18,7 +18,7 @@ describe("presets", () => {
   const p = presets(NOW);
   const byId = Object.fromEntries(p.map((x) => [x.id, x]));
 
-  it("emits all nine quick ranges in stable order", () => {
+  it("emits all ten quick ranges in stable order", () => {
     expect(p.map((x) => x.id)).toEqual([
       "today",
       "yesterday",
@@ -27,6 +27,7 @@ describe("presets", () => {
       "this-month",
       "last-month",
       "this-quarter",
+      "last-quarter",
       "ytd",
       "all-time",
     ]);
@@ -93,6 +94,32 @@ describe("presets", () => {
     // November → Q4 starts Oct 1.
     const nov = new Date(2026, 10, 1);
     expect(startOfQuarter(nov).getMonth()).toBe(9);
+  });
+
+  it("last-quarter covers the full previous calendar quarter", () => {
+    // Anchor is April 2026 (Q2) — previous quarter is Q1: Jan 1 – Mar 31.
+    const { from, to } = byId["last-quarter"].range;
+    expect(from.getFullYear()).toBe(2026);
+    expect(from.getMonth()).toBe(0);
+    expect(from.getDate()).toBe(1);
+    expect(from.getHours()).toBe(0);
+    expect(to.getFullYear()).toBe(2026);
+    expect(to.getMonth()).toBe(2);
+    expect(to.getDate()).toBe(31);
+    expect(to.getHours()).toBe(23);
+    expect(to.getMinutes()).toBe(59);
+  });
+
+  it("last-quarter crosses the year boundary in Q1", () => {
+    // If now is in January (Q1), last-quarter is Q4 of the previous year.
+    const q1 = presets(new Date(2026, 0, 15, 10, 0, 0));
+    const { from, to } = q1.find((x) => x.id === "last-quarter")!.range;
+    expect(from.getFullYear()).toBe(2025);
+    expect(from.getMonth()).toBe(9); // October
+    expect(from.getDate()).toBe(1);
+    expect(to.getFullYear()).toBe(2025);
+    expect(to.getMonth()).toBe(11); // December
+    expect(to.getDate()).toBe(31);
   });
 
   it("ytd starts on Jan 1 of the anchor's year", () => {

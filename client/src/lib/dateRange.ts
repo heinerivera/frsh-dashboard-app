@@ -20,6 +20,7 @@ export type PresetId =
   | "this-month"
   | "last-month"
   | "this-quarter"
+  | "last-quarter"
   | "ytd"
   | "all-time";
 
@@ -67,6 +68,14 @@ export function startOfQuarter(d: Date): Date {
   return startOfMonth(new Date(d.getFullYear(), q * 3, 1));
 }
 
+export function endOfQuarter(d: Date): Date {
+  const q = Math.floor(d.getMonth() / 3);
+  // Last day of the quarter's third month — day 0 of the next month.
+  const r = new Date(d.getFullYear(), q * 3 + 3, 0);
+  r.setHours(23, 59, 59, 999);
+  return r;
+}
+
 export function startOfYear(d: Date): Date {
   const r = new Date(d.getFullYear(), 0, 1);
   r.setHours(0, 0, 0, 0);
@@ -80,6 +89,9 @@ export function presets(now: Date = new Date()): Preset[] {
   const todayEnd = endOfDay(now);
   const yd = addDays(today, -1);
   const prevMonthAnchor = addDays(startOfMonth(now), -1);
+  // Any date in the previous calendar quarter — one day before the start
+  // of the current quarter is always inside the previous one.
+  const prevQuarterAnchor = addDays(startOfQuarter(now), -1);
   return [
     { id: "today", label: "Today", range: { from: today, to: todayEnd } },
     {
@@ -114,6 +126,14 @@ export function presets(now: Date = new Date()): Preset[] {
       id: "this-quarter",
       label: "This quarter",
       range: { from: startOfQuarter(now), to: todayEnd },
+    },
+    {
+      id: "last-quarter",
+      label: "Last quarter",
+      range: {
+        from: startOfQuarter(prevQuarterAnchor),
+        to: endOfQuarter(prevQuarterAnchor),
+      },
     },
     { id: "ytd", label: "YTD", range: { from: startOfYear(now), to: todayEnd } },
     {
