@@ -31,7 +31,31 @@ async function startServer() {
 
   // ─── Security + observability ────────────────────────────────────────
   app.set("trust proxy", 1);
-  app.use(helmet());
+  // Clerk loads its JS SDK from *.clerk.accounts.dev (dev instance) and
+  // *.clerk.com (prod), and makes XHRs back to the same origins. Profile
+  // images + our CloudFront-hosted favicon need `img-src https:`. Clerk's
+  // SDK also spawns a web worker, so `worker-src blob:`.
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        useDefaults: true,
+        directives: {
+          scriptSrc: [
+            "'self'",
+            "https://*.clerk.accounts.dev",
+            "https://*.clerk.com",
+          ],
+          connectSrc: [
+            "'self'",
+            "https://*.clerk.accounts.dev",
+            "https://*.clerk.com",
+          ],
+          imgSrc: ["'self'", "data:", "https:"],
+          workerSrc: ["'self'", "blob:"],
+        },
+      },
+    }),
+  );
   // CORS — explicit allowedHeaders so browser preflights accept the
   // `Authorization` bearer token the SPA sends from a different origin
   // in dev (Vite on :3001, API on :3000). `optionsSuccessStatus: 204`
