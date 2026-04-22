@@ -31,6 +31,32 @@ pnpm dev                  # http://localhost:3000
 You should see the "📁 DEMO MODE" banner at the top of every page — that's
 intentional. It disappears once a live `DataSource` is wired up.
 
+## Local Postgres (for Phase 9+ backend work)
+
+The backend uses Postgres via Drizzle ORM. For local dev, start a disposable
+container:
+
+```bash
+docker run --name frsh-pg \
+  -e POSTGRES_PASSWORD=dev \
+  -e POSTGRES_DB=frsh \
+  -p 5432:5432 \
+  -d postgres:16
+
+pnpm db:migrate          # applies all migrations
+pnpm db:studio           # optional — browse tables at https://local.drizzle.studio
+```
+
+To stop/remove:
+
+```bash
+docker stop frsh-pg && docker rm frsh-pg
+```
+
+The default `DATABASE_URL` in `.env.example` matches this container. If you
+run your own Postgres, update `DATABASE_URL` accordingly. The dashboard still
+boots in demo mode without a database — the API layer lands in Phase 10.
+
 ## Useful scripts
 
 | Script              | What it does                                       |
@@ -41,6 +67,9 @@ intentional. It disappears once a live `DataSource` is wired up.
 | `pnpm run check`    | `tsc --noEmit`                                     |
 | `pnpm test`         | Run unit tests (Vitest)                            |
 | `pnpm run format`   | Prettier write                                     |
+| `pnpm db:generate`  | Generate a new Drizzle migration from schema diff  |
+| `pnpm db:migrate`   | Apply pending migrations to `DATABASE_URL`         |
+| `pnpm db:studio`    | Open Drizzle Studio against `DATABASE_URL`         |
 
 ## Project layout
 
@@ -52,18 +81,19 @@ client/src/
 ├── data/
 │   ├── DataSource.ts      # interface every source implements
 │   ├── hooks.ts           # useProducts / useInventory / useShopifyOrders / useSizeMatrix
-│   ├── index.ts           # active-source picker (demo today; real sources later)
+│   ├── index.ts           # active-source picker (demo or API based on VITE_API_URL)
 │   └── sources/
 │       ├── DemoDataSource.ts  # dev-mode schema-validated demo source
-│       └── demoData.ts        # all hardcoded seed data
+│       └── ApiDataSource.ts   # REST backend source
 ├── lib/
 │   ├── constants.ts       # NEON palette, logo URL, APP_SETTINGS
 │   ├── currency.ts        # formatUSD/EUR, FX rate, formatPct
-│   ├── stats.ts           # computeStats() — pure function of data
 │   └── utils.ts
 └── pages/                 # one file per top-level route
 shared/
 ├── const.ts
+├── demoData.ts            # hardcoded seed data (used by demo source AND db:seed)
+├── stats.ts               # computeStats() — pure function of data, used client + server
 └── schemas/               # Zod schemas (Product, SizeRow, InventoryRow, ShopifyOrder, DataProvenance)
 server/
 └── index.ts               # minimal Express entry (placeholder for Prompt 2)
@@ -79,6 +109,24 @@ server/
 - `ShopifyOrder.total` must equal the sum of `items[].price` (enforced by
   `.refine()` in `shared/schemas/shopify.ts`). The demo data obeys this.
 
+## Shopify — Protected Customer Data approval
+
+The Phase 11a Shopify integration requests the `read_orders` scope, which
+Shopify classifies as **Protected Customer Data (PCD)**. Without PCD
+approval from Shopify Partners, the install still succeeds but three
+webhook registrations fail with HTTP 403:
+
+- `orders/create`
+- `orders/updated`
+- `orders/cancelled`
+
+`products/update` and `inventory_levels/update` register without approval,
+so the integration partially works in dev. Before shipping to production,
+request PCD access in Shopify Partners → App setup → *Protected customer
+data access*. See the TODO in
+`server/integrations/shopify/register-webhooks.ts` and Shopify's docs:
+<https://shopify.dev/docs/apps/launch/protected-customer-data>.
+
 ## What Prompt 2 will add
 
 - A real Express/Postgres backend with auth.
@@ -90,4 +138,4 @@ server/
 
 Keep additions terse. If you find demo data that doesn't round-trip through
 the Zod schemas, `DemoDataSource` will throw in dev — fix the data in
-`client/src/data/sources/demoData.ts`, not the schema.
+`shared/demoData.ts`, not the schema.

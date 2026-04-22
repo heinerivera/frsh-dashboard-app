@@ -8,7 +8,7 @@ import {
 import { useInventory, useProducts, useSizeMatrix } from "@/data/hooks";
 import { NEON } from "@/lib/constants";
 import { DEFAULT_EUR_USD, formatUSD, formatPct } from "@/lib/currency";
-import { computeStats, grossMarginPct } from "@/lib/stats";
+import { computeStats, grossMarginPct } from "@shared/stats";
 import { tooltipStyle } from "@/lib/chartStyles";
 
 const PIE_COLORS = [NEON.blue, NEON.green, NEON.pink, NEON.yellow, NEON.purple, NEON.orange];

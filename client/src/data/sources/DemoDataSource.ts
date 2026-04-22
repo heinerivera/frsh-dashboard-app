@@ -5,7 +5,7 @@ import {
   DEMO_SIZE_MATRIX,
   DEMO_INVENTORY,
   DEMO_SHOPIFY_ORDERS,
-} from "./demoData";
+} from "@shared/demoData";
 
 function snapshot<T>(data: T[], label = "seed"): DataSnapshot<T> {
   const now = new Date().toISOString();

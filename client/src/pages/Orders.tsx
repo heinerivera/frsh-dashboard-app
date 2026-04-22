@@ -3,7 +3,7 @@ import { useState, useMemo } from "react";
 import { useInventory, useProducts, useSizeMatrix } from "@/data/hooks";
 import { NEON } from "@/lib/constants";
 import { DEFAULT_EUR_USD, formatEUR, formatUSD } from "@/lib/currency";
-import { computeStats } from "@/lib/stats";
+import { computeStats } from "@shared/stats";
 import StatusBadge from "@/components/StatusBadge";
 import { Package, Clock, CheckCircle, Truck } from "lucide-react";
 

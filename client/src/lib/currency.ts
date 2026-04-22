@@ -1,4 +1,6 @@
-export const DEFAULT_EUR_USD = 1.08;
+// FX rate + pure math live in shared/fx.ts so the server can use them
+// without pulling in browser-only formatters.
+export { DEFAULT_EUR_USD, eurToUsd, usdToEur } from "@shared/fx";
 
 export const formatUSD = (value: number, showCents = false) =>
   new Intl.NumberFormat("en-US", {
@@ -16,6 +18,4 @@ export const formatEUR = (value: number, showCents = true) =>
     maximumFractionDigits: showCents ? 2 : 0,
   }).format(value);
 
-export const eurToUsd = (eur: number, fx = DEFAULT_EUR_USD) => eur * fx;
-export const usdToEur = (usd: number, fx = DEFAULT_EUR_USD) => usd / fx;
 export const formatPct = (value: number, digits = 1) => `${value.toFixed(digits)}%`;

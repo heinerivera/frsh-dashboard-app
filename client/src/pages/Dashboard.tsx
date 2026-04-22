@@ -7,10 +7,10 @@ import {
 import { Package, Euro, Percent, TrendingUp, Palette, Globe, ShoppingBag, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { useInventory, useProducts, useSizeMatrix } from "@/data/hooks";
-import { DEMO_API_INTEGRATIONS } from "@/data/sources/demoData";
+import { DEMO_API_INTEGRATIONS } from "@shared/demoData";
 import { NEON, FRSH_LOGO_URL, categoryColors } from "@/lib/constants";
 import { DEFAULT_EUR_USD, formatEUR, formatUSD, formatPct } from "@/lib/currency";
-import { computeStats, grossMarginPct } from "@/lib/stats";
+import { computeStats, grossMarginPct } from "@shared/stats";
 import { tooltipStyle } from "@/lib/chartStyles";
 import StatusBadge from "@/components/StatusBadge";
 
