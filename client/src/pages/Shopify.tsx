@@ -739,14 +739,25 @@ export default function Shopify() {
               </h3>
               <div className="space-y-3">
                 {[
-                  { label: "Store Domain", value: storeDomain, color: NEON.blue },
-                  { label: "Access Token", value: "— not stored in demo —", color: "rgba(240,244,255,0.4)" },
-                  { label: "Last Synced",  value: lastSync ? new Date(lastSync).toLocaleString() : "Never", color: NEON.green },
-                ].map(({ label, value, color }) => (
+                  { label: "Store Domain", value: storeDomain, color: NEON.blue, icon: null },
+                  // Token is stored encrypted server-side; we never surface
+                  // its value in the UI. Just confirm its presence.
+                  { label: "Access Token", value: "Stored", color: NEON.green, icon: <CheckCircle2 size={12} /> },
+                  {
+                    label: "Last Synced",
+                    value: lastSync
+                      ? new Date(lastSync).toLocaleString()
+                      : "Awaiting first poll",
+                    color: lastSync ? NEON.green : "rgba(240,244,255,0.5)",
+                    icon: null,
+                  },
+                ].map(({ label, value, color, icon }) => (
                   <div key={label} className="flex items-center justify-between py-2"
                     style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
                     <span className="text-xs" style={{ color: "rgba(240,244,255,0.4)", fontFamily: "'IBM Plex Mono', monospace" }}>{label}</span>
-                    <span className="text-xs font-semibold" style={{ color, fontFamily: "'IBM Plex Mono', monospace" }}>{value}</span>
+                    <span className="text-xs font-semibold flex items-center gap-1.5" style={{ color, fontFamily: "'IBM Plex Mono', monospace" }}>
+                      {icon}{value}
+                    </span>
                   </div>
                 ))}
               </div>
