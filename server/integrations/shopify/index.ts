@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { oauthRouter } from "./oauth";
+import { shopsRouter } from "./shops";
 import { webhookRouter } from "./webhooks";
 
 // Top-level mounter for non-webhook Shopify routes. The webhook router is
@@ -8,6 +9,9 @@ import { webhookRouter } from "./webhooks";
 export const shopifyRouter = Router();
 
 shopifyRouter.use("/oauth", oauthRouter);
+// Mounted at root so routes resolve to /api/shopify/sync and
+// /api/shopify/shops/:shop_domain, matching the external contract.
+shopifyRouter.use(shopsRouter);
 
 export { webhookRouter } from "./webhooks";
 export { startShopifyPoll, stopShopifyPoll } from "./poll";

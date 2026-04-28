@@ -1,10 +1,16 @@
 import { defineConfig } from "vitest/config";
+import react from "@vitejs/plugin-react";
 import path from "node:path";
 
 export default defineConfig({
+  // React plugin enables the automatic JSX runtime in .tsx test files
+  // (e.g. client/src/pages/Shopify.render.test.tsx). Without this,
+  // vitest chokes on `<Component />` with "React is not defined".
+  plugins: [react()],
   test: {
-    // Pure-function tests only in this phase; no DOM env needed.
-    // Switch to "jsdom" + add jsdom dep once we write component tests.
+    // Default env is Node (server + pure-function tests). Client component
+    // tests opt into jsdom per-file with a `// @vitest-environment jsdom`
+    // pragma — keeps the fast node env for the suite majority.
     environment: "node",
     globals: true,
     // Test-only env so server/lib/env.ts's Zod validation doesn't exit
@@ -24,6 +30,11 @@ export default defineConfig({
       SHOPIFY_CLIENT_SECRET: "",
       SHOPIFY_WEBHOOK_SECRET: "",
       SHOPIFY_ENCRYPTION_KEY: "",
+      // Vite-prefixed vars are exposed on import.meta.env in tests too.
+      // Set a stub VITE_API_URL so component effects that short-circuit
+      // on a missing API URL (e.g. Shopify's status fetch) take the
+      // happy path during render tests.
+      VITE_API_URL: "http://localhost:3000",
     },
   },
   resolve: {

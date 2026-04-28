@@ -4,8 +4,8 @@ import { useState, useEffect, useCallback, useMemo, Fragment } from "react";
 import {
   ShoppingBag, RefreshCw, CheckCircle2, XCircle, ExternalLink,
   Zap, AlertTriangle, Bot, TrendingUp, DollarSign,
-  Package, Copy, Check, Settings, ChevronDown, ChevronUp,
-  BarChart2, ShoppingCart,
+  Package, Copy, Check, ChevronDown, ChevronUp,
+  BarChart2, ShoppingCart, Trash2,
 } from "lucide-react";
 import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid,
@@ -21,6 +21,14 @@ import { DateRangePicker } from "@/components/DateRangePicker";
 import { useFilters } from "@/contexts/FilterContext";
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
+
+// Shape returned by /api/shopify/oauth/status (one row per active shop).
+export interface ConnectedShop {
+  shop_domain: string;
+  installed_at: string;
+  last_poll_at: string | null;
+}
+
 export interface OrderFinancials {
   totalCostUsd: number;
   grossProfitUsd: number;
@@ -101,13 +109,14 @@ export default function Shopify() {
       ? `${window.location.origin}/api/shopify/webhook`
       : "/api/shopify/webhook";
 
-  const [tab, setTab] = useState<"digest" | "orders" | "analytics" | "settings">("digest");
-  const [connected, setConnected] = useState(false);
+  const [tab, setTab] = useState<"digest" | "orders" | "analytics">("digest");
+  const [shops, setShops] = useState<ConnectedShop[]>([]);
+  const [newShopInput, setNewShopInput] = useState("");
   const [connecting, setConnecting] = useState(false);
-  const [storeDomain, setStoreDomain] = useState("");
-  const [lastSync, setLastSync] = useState<string | null>(null);
-  const [syncing, setSyncing] = useState(false);
+  const [syncingFor, setSyncingFor] = useState<string | null>(null);
+  const [disconnectingFor, setDisconnectingFor] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const connected = shops.length > 0;
   const [orderFilter, setOrderFilter] = useState<"all" | "fulfilled" | "unfulfilled">("all");
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
   const [showOrchestratorAll, setShowOrchestratorAll] = useState(false);
@@ -135,14 +144,9 @@ export default function Shopify() {
         if (!r.ok) return;
         const body = (await r.json()) as {
           enabled: boolean;
-          data: Array<{ shop_domain: string; last_poll_at: string | null }>;
+          data: ConnectedShop[];
         };
-        const shop = body.data[0];
-        if (shop) {
-          setConnected(true);
-          setStoreDomain(shop.shop_domain);
-          setLastSync(shop.last_poll_at);
-        }
+        setShops(body.data);
       } catch { /* swallow network/abort errors */ }
     })();
 
@@ -159,13 +163,17 @@ export default function Shopify() {
   }, [apiUrl]);
 
   const handleConnect = useCallback(async () => {
-    const shop = storeDomain.trim().toLowerCase();
+    const shop = newShopInput.trim().toLowerCase();
     if (!shop) {
       toast.error("Enter your Shopify store domain first.");
       return;
     }
     if (!/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(shop)) {
       toast.error("Shop domain must look like your-store.myshopify.com");
+      return;
+    }
+    if (shops.some((s) => s.shop_domain === shop)) {
+      toast.error(`${shop} is already connected.`);
       return;
     }
     if (!apiUrl) {
@@ -181,25 +189,96 @@ export default function Shopify() {
     url.searchParams.set("shop", shop);
     if (token) url.searchParams.set("__clerk_token", token);
     window.location.href = url.toString();
-  }, [storeDomain, apiUrl]);
+  }, [newShopInput, shops, apiUrl]);
 
-  // Disconnect is not wired server-side in Phase 11a; the button clears
-  // local UI state but the shop row lingers until Phase 14 adds a DELETE.
-  const handleDisconnect = () => {
-    setConnected(false);
-    setStoreDomain("");
-    setLastSync(null);
-    toast.info("Disconnected from the UI. Server-side uninstall lands in Phase 14.");
+  // Soft-delete on the server (sets uninstalled_at; does not revoke the
+  // Shopify-side token). Optimistically drops the shop from local state
+  // after the request succeeds.
+  const handleDisconnect = async (shop_domain: string) => {
+    if (!apiUrl) {
+      toast.error("Backend not configured.");
+      return;
+    }
+    // TODO: swap window.confirm with AlertDialog from shadcn for theme
+    // consistency — the native dialog clashes with the Midnight Neon look.
+    // Kept for now because destructive friction is a feature and the UX
+    // is functional.
+    if (
+      !window.confirm(
+        `Disconnect ${shop_domain}? This stops syncing on our side. To fully uninstall the app, go to Shopify Admin → Settings → Apps.`,
+      )
+    ) {
+      return;
+    }
+    setDisconnectingFor(shop_domain);
+    try {
+      const token = await window.Clerk?.session?.getToken().catch(() => null);
+      const res = await fetch(
+        `${apiUrl}/api/shopify/shops/${encodeURIComponent(shop_domain)}`,
+        {
+          method: "DELETE",
+          credentials: "include",
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        },
+      );
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.message || `Disconnect failed (${res.status})`);
+      }
+      setShops((prev) => prev.filter((s) => s.shop_domain !== shop_domain));
+      toast.success(`Disconnected ${shop_domain}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Disconnect failed");
+    } finally {
+      setDisconnectingFor(null);
+    }
   };
 
-  const handleSync = () => {
-    // Real sync happens on the server (webhook + every-5-min poll). This
-    // button is a visual stub until Phase 14 adds a manual re-poll endpoint.
-    setSyncing(true);
-    setTimeout(() => {
-      setSyncing(false);
-      toast.info("Sync runs automatically on the server every 5 minutes.");
-    }, 600);
+  // Manually re-runs the server-side per-shop poll. Updates local last_poll_at
+  // from the server's response so the UI reflects the new timestamp without
+  // a refetch.
+  const handleSync = async (shop_domain: string) => {
+    if (!apiUrl) {
+      toast.error("Backend not configured.");
+      return;
+    }
+    setSyncingFor(shop_domain);
+    try {
+      const token = await window.Clerk?.session?.getToken().catch(() => null);
+      const res = await fetch(`${apiUrl}/api/shopify/sync`, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ shop_domain }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.message || `Sync failed (${res.status})`);
+      }
+      const body = (await res.json()) as {
+        last_poll_at: string;
+        orders_synced: number;
+      };
+      setShops((prev) =>
+        prev.map((s) =>
+          s.shop_domain === shop_domain
+            ? { ...s, last_poll_at: body.last_poll_at }
+            : s,
+        ),
+      );
+      toast.success(
+        `Synced ${shop_domain} — ${body.orders_synced} order${
+          body.orders_synced === 1 ? "" : "s"
+        } in the last 10 minutes.`,
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Sync failed");
+    } finally {
+      setSyncingFor(null);
+    }
   };
 
   // Derived stats
@@ -229,11 +308,13 @@ export default function Shopify() {
     return acc;
   }, {});
 
+  // Settings tab removed — its content (connection list, token status,
+  // webhook URL, disconnect) now lives in the always-visible Connected
+  // Stores section above the tabs.
   const TABS = [
-    { id: "digest",    label: "Daily Digest",  icon: Bot },
-    { id: "orders",    label: "Orders",        icon: ShoppingCart },
-    { id: "analytics", label: "Analytics",     icon: BarChart2 },
-    { id: "settings",  label: "Settings",      icon: Settings },
+    { id: "digest",    label: "Daily Digest", icon: Bot },
+    { id: "orders",    label: "Orders",       icon: ShoppingCart },
+    { id: "analytics", label: "Analytics",    icon: BarChart2 },
   ] as const;
 
   return (
@@ -254,7 +335,7 @@ export default function Shopify() {
                 {connected ? (
                   <span className="flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full"
                     style={{ background: "rgba(57,255,20,0.12)", color: NEON.green, border: "1px solid rgba(57,255,20,0.2)" }}>
-                    <CheckCircle2 size={10} /> Connected
+                    <CheckCircle2 size={10} /> {shops.length} connected
                   </span>
                 ) : (
                   <span className="flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full"
@@ -264,29 +345,14 @@ export default function Shopify() {
                 )}
               </div>
               <p className="text-sm mt-0.5" style={{ color: "rgba(240,244,255,0.4)", fontFamily: "'Inter', sans-serif" }}>
-                {connected && storeDomain
-                  ? `${storeDomain} · Last sync: ${lastSync ? new Date(lastSync).toLocaleTimeString() : "never"}`
+                {connected
+                  ? `${shops.length} Shopify store${shops.length === 1 ? "" : "s"} syncing into FRSH`
                   : "Connect your Shopify store to sync sales, orders, and inventory"}
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <DateRangePicker value={{ from, to }} onChange={setRange} />
-            {connected && (
-              <>
-                <button onClick={handleSync} disabled={syncing}
-                  className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all"
-                  style={{ background: "rgba(0,212,255,0.08)", color: NEON.blue, border: "1px solid rgba(0,212,255,0.2)", fontFamily: "'Inter', sans-serif" }}>
-                  <RefreshCw size={14} className={syncing ? "animate-spin" : ""} />
-                  {syncing ? "Syncing…" : "Sync Now"}
-                </button>
-                <a href={`https://${storeDomain}/admin`} target="_blank" rel="noopener noreferrer"
-                  className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium"
-                  style={{ background: "rgba(150,191,72,0.08)", color: "#96BF48", border: "1px solid rgba(150,191,72,0.2)", fontFamily: "'Inter', sans-serif" }}>
-                  <ExternalLink size={14} /> Open Shopify
-                </a>
-              </>
-            )}
           </div>
         </div>
         {connected && (
@@ -309,57 +375,154 @@ export default function Shopify() {
 
       <div className="flex-1 px-6 py-6">
 
-        {/* ── NOT CONNECTED ── */}
-        {!connected && (
-          <div className="max-w-2xl mx-auto">
-            <div className="rounded-2xl p-8 mb-6"
-              style={{ background: "#0D1220", border: "1px solid rgba(0,212,255,0.1)" }}>
-              <div className="flex items-center gap-3 mb-6">
-                <div className="w-12 h-12 rounded-2xl flex items-center justify-center"
-                  style={{ background: "rgba(150,191,72,0.12)", border: "1px solid rgba(150,191,72,0.2)" }}>
-                  <ShoppingBag size={24} style={{ color: "#96BF48" }} />
-                </div>
-                <div>
-                  <h2 className="text-lg font-bold" style={{ color: "#F0F4FF", fontFamily: "'Space Grotesk', sans-serif" }}>
-                    Connect Your Shopify Store
-                  </h2>
-                  <p className="text-sm" style={{ color: "rgba(240,244,255,0.4)", fontFamily: "'Inter', sans-serif" }}>
-                    Get your Daily Digest with orders, financials, and Orchestrator alerts
-                  </p>
-                </div>
-              </div>
+        {/* ── CONNECTED STORES ── always rendered. Per-shop card with
+             Sync + Open-in-Shopify + Disconnect. Replaces the old
+             single-store Settings tab. Empty state is handled inline
+             instead of via a separate zero-state panel so the Add Store
+             form below is always visible. */}
+        <div className="max-w-5xl mx-auto mb-6 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold uppercase tracking-wider"
+              style={{ color: "rgba(240,244,255,0.5)", fontFamily: "'IBM Plex Mono', monospace" }}>
+              Connected Stores ({shops.length})
+            </h2>
+          </div>
+          {shops.length === 0 ? (
+            <div className="rounded-xl p-5 text-center"
+              style={{ background: "#0D1220", border: "1px dashed rgba(0,212,255,0.2)" }}>
+              <p className="text-sm" style={{ color: "rgba(240,244,255,0.5)", fontFamily: "'Inter', sans-serif" }}>
+                No Shopify stores connected yet. Add one below to start syncing orders, inventory, and product changes.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+              {shops.map((shop) => {
+                const isSyncing = syncingFor === shop.shop_domain;
+                const isDisconnecting = disconnectingFor === shop.shop_domain;
+                const lastPollLabel = shop.last_poll_at
+                  ? new Date(shop.last_poll_at).toLocaleString()
+                  : "Awaiting first poll";
+                return (
+                  <div key={shop.shop_domain} className="rounded-xl p-5"
+                    style={{ background: "#0D1220", border: "1px solid rgba(0,212,255,0.15)" }}>
+                    <div className="flex items-start justify-between gap-3 mb-3">
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold truncate" style={{ color: "#F0F4FF", fontFamily: "'Space Grotesk', sans-serif" }}>
+                          {shop.shop_domain}
+                        </div>
+                        <div className="flex items-center gap-1.5 text-[11px] mt-1" style={{ color: NEON.green, fontFamily: "'IBM Plex Mono', monospace" }}>
+                          <CheckCircle2 size={11} /> Token stored
+                        </div>
+                      </div>
+                      <a href={`https://${shop.shop_domain}/admin`} target="_blank" rel="noopener noreferrer"
+                        className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium flex-shrink-0"
+                        style={{ background: "rgba(150,191,72,0.08)", color: "#96BF48", border: "1px solid rgba(150,191,72,0.2)", fontFamily: "'Inter', sans-serif" }}>
+                        <ExternalLink size={11} /> Open
+                      </a>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 mb-4 text-[11px]" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>
+                      <div>
+                        <div style={{ color: "rgba(240,244,255,0.35)" }}>Installed</div>
+                        <div style={{ color: "rgba(240,244,255,0.7)" }}>{new Date(shop.installed_at).toLocaleDateString()}</div>
+                      </div>
+                      <div>
+                        <div style={{ color: "rgba(240,244,255,0.35)" }}>Last poll</div>
+                        <div style={{ color: shop.last_poll_at ? NEON.green : "rgba(240,244,255,0.5)" }}>{lastPollLabel}</div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button onClick={() => handleSync(shop.shop_domain)} disabled={isSyncing || isDisconnecting}
+                        className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-all disabled:opacity-50"
+                        style={{ background: "rgba(0,212,255,0.08)", color: NEON.blue, border: "1px solid rgba(0,212,255,0.2)", fontFamily: "'Inter', sans-serif" }}>
+                        <RefreshCw size={12} className={isSyncing ? "animate-spin" : ""} />
+                        {isSyncing ? "Syncing…" : "Sync Now"}
+                      </button>
+                      <button onClick={() => handleDisconnect(shop.shop_domain)} disabled={isSyncing || isDisconnecting}
+                        className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-all disabled:opacity-50 ml-auto"
+                        style={{ background: "rgba(255,45,120,0.08)", color: NEON.pink, border: "1px solid rgba(255,45,120,0.2)", fontFamily: "'Inter', sans-serif" }}>
+                        <Trash2 size={12} />
+                        {isDisconnecting ? "Disconnecting…" : "Disconnect"}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
-              <div className="rounded-lg px-4 py-3 mb-5"
-                style={{ background: "rgba(0,212,255,0.05)", border: "1px solid rgba(0,212,255,0.15)" }}>
-                <p className="text-xs" style={{ color: NEON.blue, fontFamily: "'Inter', sans-serif" }}>
-                  You'll be redirected to Shopify to authorize access. The FRSH backend exchanges the code for an access token, stores it encrypted, and registers webhooks for orders + inventory changes. No tokens are entered in this page.
+          {/* Webhook URL tip — only meaningful once ≥1 shop is installed. */}
+          {connected && (
+            <div className="rounded-xl p-4"
+              style={{ background: "#0D1220", border: "1px solid rgba(255,255,255,0.06)" }}>
+              <div className="flex items-center justify-between gap-3 mb-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wider"
+                  style={{ color: "rgba(240,244,255,0.5)", fontFamily: "'IBM Plex Mono', monospace" }}>
+                  Webhook endpoint
+                </h3>
+                <p className="text-[11px]" style={{ color: "rgba(240,244,255,0.35)", fontFamily: "'Inter', sans-serif" }}>
+                  Automatically registered on install — no manual step.
                 </p>
               </div>
-
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold mb-1.5 uppercase tracking-wider"
-                    style={{ color: "rgba(240,244,255,0.5)", fontFamily: "'IBM Plex Mono', monospace" }}>Store Domain</label>
-                  <div className="flex items-center rounded-lg overflow-hidden"
-                    style={{ border: "1px solid rgba(0,212,255,0.2)", background: "#060A12" }}>
-                    <span className="px-3 py-2.5 text-sm border-r"
-                      style={{ color: "rgba(240,244,255,0.3)", borderColor: "rgba(0,212,255,0.1)", fontFamily: "'IBM Plex Mono', monospace" }}>https://</span>
-                    <input value={storeDomain} onChange={(e) => setStoreDomain(e.target.value)}
-                      placeholder="your-store.myshopify.com"
-                      className="flex-1 px-3 py-2.5 text-sm bg-transparent focus:outline-none"
-                      style={{ color: "#F0F4FF", fontFamily: "'IBM Plex Mono', monospace" }} />
-                  </div>
-                </div>
-                <button onClick={handleConnect} disabled={connecting}
-                  className="w-full py-3 rounded-xl font-semibold text-sm transition-all flex items-center justify-center gap-2"
-                  style={{ background: connecting ? "rgba(150,191,72,0.2)" : "#96BF48", color: connecting ? "#96BF48" : "#000",
-                    fontFamily: "'Space Grotesk', sans-serif", boxShadow: connecting ? "none" : "0 0 20px rgba(150,191,72,0.3)" }}>
-                  {connecting ? <><RefreshCw size={15} className="animate-spin" /> Redirecting to Shopify…</> : <><Zap size={15} /> Connect Shopify</>}
+              <div className="flex items-center gap-2 p-2.5 rounded-lg"
+                style={{ background: "#060A12", border: "1px solid rgba(0,212,255,0.15)" }}>
+                <code className="flex-1 text-xs truncate" style={{ color: NEON.blue, fontFamily: "'IBM Plex Mono', monospace" }}>
+                  {webhookUrl}
+                </code>
+                <button onClick={() => {
+                  navigator.clipboard.writeText(webhookUrl);
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 2000);
+                  toast.success("Copied!");
+                }}
+                  className="flex items-center gap-1 px-2 py-1 rounded text-xs"
+                  style={{ background: "rgba(0,212,255,0.1)", color: NEON.blue, fontFamily: "'IBM Plex Mono', monospace" }}>
+                  {copied ? <Check size={12} /> : <Copy size={12} />} {copied ? "Copied!" : "Copy"}
                 </button>
               </div>
             </div>
+          )}
+
+          {/* ── ADD STORE FORM ── always visible, not gated on shop count.
+               Header copy pivots on whether this is the first install. */}
+          <div className="rounded-xl p-5"
+            style={{ background: "#0D1220", border: "1px solid rgba(150,191,72,0.2)" }}>
+            <div className="flex items-center gap-3 mb-3">
+              <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
+                style={{ background: "rgba(150,191,72,0.12)", border: "1px solid rgba(150,191,72,0.2)" }}>
+                <ShoppingBag size={18} style={{ color: "#96BF48" }} />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold" style={{ color: "#F0F4FF", fontFamily: "'Space Grotesk', sans-serif" }}>
+                  {connected ? "Add another store" : "Connect your first Shopify store"}
+                </h3>
+                <p className="text-[11px] mt-0.5" style={{ color: "rgba(240,244,255,0.4)", fontFamily: "'Inter', sans-serif" }}>
+                  You'll be redirected to Shopify to authorize access. Tokens are stored encrypted; webhooks auto-register on install.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-stretch gap-2 flex-wrap">
+              <div className="flex-1 min-w-[240px] flex items-center rounded-lg overflow-hidden"
+                style={{ border: "1px solid rgba(0,212,255,0.2)", background: "#060A12" }}>
+                <span className="px-3 py-2 text-sm border-r"
+                  style={{ color: "rgba(240,244,255,0.3)", borderColor: "rgba(0,212,255,0.1)", fontFamily: "'IBM Plex Mono', monospace" }}>https://</span>
+                <input value={newShopInput}
+                  onChange={(e) => setNewShopInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !connecting) handleConnect();
+                  }}
+                  placeholder="your-store.myshopify.com"
+                  className="flex-1 px-3 py-2 text-sm bg-transparent focus:outline-none"
+                  style={{ color: "#F0F4FF", fontFamily: "'IBM Plex Mono', monospace" }} />
+              </div>
+              <button onClick={handleConnect} disabled={connecting}
+                className="flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-semibold text-sm transition-all"
+                style={{ background: connecting ? "rgba(150,191,72,0.2)" : "#96BF48", color: connecting ? "#96BF48" : "#000",
+                  fontFamily: "'Space Grotesk', sans-serif", boxShadow: connecting ? "none" : "0 0 16px rgba(150,191,72,0.25)" }}>
+                {connecting ? <><RefreshCw size={14} className="animate-spin" /> Redirecting…</> : <><Zap size={14} /> Install</>}
+              </button>
+            </div>
           </div>
-        )}
+        </div>
 
         {/* ── DAILY DIGEST TAB ── */}
         {connected && tab === "digest" && (
@@ -728,61 +891,6 @@ export default function Shopify() {
           </div>
         )}
 
-        {/* ── SETTINGS TAB ── */}
-        {connected && tab === "settings" && (
-          <div className="max-w-2xl space-y-4">
-            <div className="rounded-xl p-5"
-              style={{ background: "#0D1220", border: "1px solid rgba(0,212,255,0.15)" }}>
-              <h3 className="text-sm font-semibold mb-4 flex items-center gap-2"
-                style={{ color: "#F0F4FF", fontFamily: "'Space Grotesk', sans-serif" }}>
-                <CheckCircle2 size={15} style={{ color: NEON.green }} /> Active Connection
-              </h3>
-              <div className="space-y-3">
-                {[
-                  { label: "Store Domain", value: storeDomain, color: NEON.blue },
-                  { label: "Access Token", value: "— not stored in demo —", color: "rgba(240,244,255,0.4)" },
-                  { label: "Last Synced",  value: lastSync ? new Date(lastSync).toLocaleString() : "Never", color: NEON.green },
-                ].map(({ label, value, color }) => (
-                  <div key={label} className="flex items-center justify-between py-2"
-                    style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
-                    <span className="text-xs" style={{ color: "rgba(240,244,255,0.4)", fontFamily: "'IBM Plex Mono', monospace" }}>{label}</span>
-                    <span className="text-xs font-semibold" style={{ color, fontFamily: "'IBM Plex Mono', monospace" }}>{value}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="rounded-xl p-5"
-              style={{ background: "#0D1220", border: "1px solid rgba(255,255,255,0.06)" }}>
-              <h3 className="text-sm font-semibold mb-1" style={{ color: "#F0F4FF", fontFamily: "'Space Grotesk', sans-serif" }}>Webhook Endpoint</h3>
-              <p className="text-xs mb-3" style={{ color: "rgba(240,244,255,0.35)", fontFamily: "'Inter', sans-serif" }}>
-                Add this URL in Shopify → Settings → Notifications → Webhooks for real-time order events (once the backend is live).
-              </p>
-              <div className="flex items-center gap-2 p-3 rounded-lg"
-                style={{ background: "#060A12", border: "1px solid rgba(0,212,255,0.15)" }}>
-                <code className="flex-1 text-xs truncate" style={{ color: NEON.blue, fontFamily: "'IBM Plex Mono', monospace" }}>
-                  {webhookUrl}
-                </code>
-                <button onClick={() => {
-                  navigator.clipboard.writeText(webhookUrl);
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 2000);
-                  toast.success("Copied!");
-                }}
-                  className="flex items-center gap-1 px-2 py-1 rounded text-xs"
-                  style={{ background: "rgba(0,212,255,0.1)", color: NEON.blue, fontFamily: "'IBM Plex Mono', monospace" }}>
-                  {copied ? <Check size={12} /> : <Copy size={12} />} {copied ? "Copied!" : "Copy"}
-                </button>
-              </div>
-            </div>
-
-            <button onClick={handleDisconnect}
-              className="w-full py-3 rounded-xl font-semibold text-sm transition-all"
-              style={{ background: "rgba(255,45,120,0.08)", color: NEON.pink, border: "1px solid rgba(255,45,120,0.2)", fontFamily: "'Space Grotesk', sans-serif" }}>
-              Disconnect Shopify Store
-            </button>
-          </div>
-        )}
       </div>
     </div>
   );
